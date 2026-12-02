@@ -249,6 +249,21 @@
         .summary-card.clickable:hover { transform: translateY(-1px); filter: brightness(1.1); }
         .summary-card .sub { font-size: 1.2rem; font-weight: 700; opacity: 0.95; margin-top: 4px; white-space: nowrap; }
 
+        /*
+          Cards do topo ficam ocultos para o diário ficar mais limpo.
+          Para mostrar de novo: apague a classe "hide-top-panels" da tag <body>.
+          Isso devolve o seletor dos cards, A pagar / A receber / Balanço,
+          a projeção de fluxo de caixa e os orçamentos do mês.
+        */
+        body.hide-top-panels .summary-mode-row,
+        body.hide-top-panels .summary,
+        body.hide-top-panels .cashflow-timeline,
+        body.hide-top-panels #budgets-section {
+            display: none !important;
+        }
+        body.hide-top-panels .month-switcher { margin-bottom: 0; }
+        body.hide-top-panels .topbar { padding-bottom: 14px; }
+
         /* ===== Cashflow Timeline ===== */
         .cashflow-timeline {
             background: rgba(255,255,255,0.96);
@@ -1001,11 +1016,74 @@
         .tab-section { display: none; }
         .tab-section.active { display: block; }
 
+        /* Duas colunas: por pagar | pagas */
+        .split-board {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+        @media (min-width: 980px) {
+            .split-board {
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+        }
+        .split-col {
+            min-width: 0;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        }
+        .split-col-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 14px;
+        }
+        .split-col-title {
+            font-size: 0.98rem;
+            font-weight: 700;
+        }
+        .split-col-pending .split-col-head {
+            background: #fff1f2;
+            color: #9f1239;
+            border-bottom: 1px solid #ffe4e6;
+        }
+        .split-col-paid .split-col-head {
+            background: #ecfdf5;
+            color: #065f46;
+            border-bottom: 1px solid #d1fae5;
+        }
+        .count-pill {
+            min-width: 26px;
+            height: 26px;
+            padding: 0 8px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: rgba(255,255,255,0.8);
+        }
+        .split-col #list-pending,
+        .split-col #list-paid {
+            padding: 8px 0 4px;
+        }
+        .split-col .bill-card {
+            margin-left: 10px;
+            margin-right: 10px;
+        }
+
         .empty {
             text-align: center;
             padding: 48px 24px;
             color: var(--text-muted);
         }
+        .empty-compact { padding: 28px 16px; }
         .empty .emoji { font-size: 3rem; display: block; margin-bottom: 12px; }
         .empty p { font-size: 0.95rem; }
 
@@ -1478,7 +1556,7 @@
         .drawer-menu a svg { width: 20px; height: 20px; flex-shrink: 0; }
     </style>
 </head>
-<body>
+<body class="hide-top-panels">
 
 <div id="loading-screen" class="loading-screen">
     <div class="loader"></div>
@@ -1608,13 +1686,12 @@
     </div>
 
     <nav class="tabs">
-        <button class="tab active" data-tab="month">A Pagar/Receber <span class="badge" id="badge-month" style="display:none;">0</span></button>
+        <button class="tab active" data-tab="bills">Lançamentos</button>
         <button class="tab" data-tab="recurring">Recorrentes <span class="badge" id="badge-recurring" style="display:none;">0</span></button>
-        <button class="tab" data-tab="paid">Pagos/Recebidos</button>
     </nav>
 
     <main>
-        <section id="tab-month" class="tab-section active">
+        <section id="tab-bills" class="tab-section active">
             <div class="tab-filters">
                 <select id="filter-type-month" aria-label="Filtrar por tipo">
                     <option value="all">Tudo</option>
@@ -1627,9 +1704,25 @@
                 <select id="filter-supplier-month" aria-label="Filtrar por fornecedor">
                     <option value="all">Fornecedor</option>
                 </select>
-                <input type="search" id="filter-search-month" placeholder="Buscar..." autocomplete="off">
+                <input type="search" id="filter-search-month" placeholder="Buscar nas duas colunas..." autocomplete="off">
             </div>
-            <div id="list-pending"></div>
+            <div class="split-board">
+                <div class="split-col split-col-pending">
+                    <div class="split-col-head">
+                        <div class="split-col-title">Por pagar</div>
+                        <span class="count-pill" id="badge-month">0</span>
+                    </div>
+                    <div id="list-pending"></div>
+                </div>
+
+                <div class="split-col split-col-paid">
+                    <div class="split-col-head">
+                        <div class="split-col-title">Pagas</div>
+                        <span class="count-pill" id="badge-paid">0</span>
+                    </div>
+                    <div id="list-paid"></div>
+                </div>
+            </div>
         </section>
 
         <section id="tab-recurring" class="tab-section">
@@ -1656,24 +1749,6 @@
                 <div class="section-title">Todas as recorrentes</div>
             </div>
             <div id="list-recurring-all"></div>
-        </section>
-
-        <section id="tab-paid" class="tab-section">
-            <div class="tab-filters">
-                <select id="filter-type-paid" aria-label="Filtrar por tipo">
-                    <option value="all">Tudo</option>
-                    <option value="expense">Despesas</option>
-                    <option value="income">Receitas</option>
-                </select>
-                <select id="filter-category-paid" aria-label="Filtrar por categoria">
-                    <option value="all">Categoria</option>
-                </select>
-                <select id="filter-supplier-paid" aria-label="Filtrar por fornecedor">
-                    <option value="all">Fornecedor</option>
-                </select>
-                <input type="search" id="filter-search-paid" placeholder="Buscar..." autocomplete="off">
-            </div>
-            <div id="list-paid"></div>
         </section>
     </main>
 </div>
@@ -1952,7 +2027,7 @@ const state = {
     budgetType: 'expense', // tipo de budget visualizado: 'expense' ou 'income'
     viewYear: null,
     viewMonth: null,      // 0-11
-    activeTab: 'month',
+    activeTab: 'bills',
     summaryMode: 'planned', // planned = previstas+realizadas, realized = somente pagas/recebidas
     currentGroupKey: null, // identifica a "conta" aberta no modal
     cashflowPeriod: 30,   // período em dias para visualização do fluxo de caixa (ou 'all')
@@ -3175,8 +3250,8 @@ function getTabSourceList(tab) {
         const { y, m } = txMonth(t);
         return y === state.viewYear && m === state.viewMonth;
     });
-    if (tab === 'month') return monthTx.filter(t => !isPaid(t));
-    if (tab === 'paid')  return monthTx.filter(t => isPaid(t));
+    // O filtro do mês vale para as duas colunas, então as opções vêm de tudo do mês.
+    if (tab === 'month' || tab === 'paid') return monthTx;
     return monthTx;
 }
 
@@ -3765,7 +3840,7 @@ function render() {
     refreshTabFilterOptions('paid');
     refreshTabFilterOptions('recurring');
     const pending = applyFilter(monthTx.filter(t => !isPaid(t)), state.filters.month);
-    const paid    = applyFilter(monthTx.filter(t => isPaid(t)),  state.filters.paid);
+    const paid    = applyFilter(monthTx.filter(t => isPaid(t)),  state.filters.month);
 
     renderPendingList(pending);
     renderPaidList(paid);
@@ -3777,13 +3852,17 @@ function render() {
 function renderPendingList(pending) {
     const c = document.getElementById('list-pending');
     const badge = document.getElementById('badge-month');
+    if (badge) {
+        badge.textContent = pending.length;
+        badge.style.display = '';
+    }
     if (pending.length === 0) {
-        c.innerHTML = `<div class="empty"><span class="emoji">🎉</span><p>Nenhuma conta pendente neste mês!</p></div>`;
-        badge.style.display = 'none';
+        const msg = filterIsActive('month')
+            ? 'Nenhum lançamento com esse filtro.'
+            : 'Nada por pagar neste mês.';
+        c.innerHTML = `<div class="empty empty-compact"><p>${msg}</p></div>`;
         return;
     }
-    badge.textContent = pending.length;
-    badge.style.display = '';
 
     // Ordena: vencidas primeiro, depois por data
     const sorted = [...pending].sort((a, b) => {
@@ -3795,10 +3874,24 @@ function renderPendingList(pending) {
     bindCards(c);
 }
 
+function filterIsActive(tab) {
+    const f = state.filters[tab];
+    if (!f) return false;
+    return f.type !== 'all' || !!f.search || f.category !== 'all' || f.supplier !== 'all';
+}
+
 function renderPaidList(paid) {
     const c = document.getElementById('list-paid');
+    const badge = document.getElementById('badge-paid');
+    if (badge) {
+        badge.textContent = paid.length;
+        badge.style.display = '';
+    }
     if (paid.length === 0) {
-        c.innerHTML = `<div class="empty"><span class="emoji">📭</span><p>Nenhuma conta paga ainda neste mês.</p></div>`;
+        const msg = filterIsActive('month')
+            ? 'Nenhum lançamento com esse filtro.'
+            : 'Nada pago neste mês.';
+        c.innerHTML = `<div class="empty empty-compact"><p>${msg}</p></div>`;
         return;
     }
     const sorted = [...paid].sort((a, b) => {
