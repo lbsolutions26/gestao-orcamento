@@ -262,6 +262,23 @@
             display: none !important;
         }
         body.hide-top-panels .month-switcher { margin-bottom: 0; }
+        .bank-row {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .bank-balance-btn, .bank-reconnect-btn {
+            background: rgba(255,255,255,0.16);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.28);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .bank-reconnect-btn { background: transparent; font-weight: 600; }
         body.hide-top-panels .topbar { padding-bottom: 14px; }
 
         /* ===== Cashflow Timeline ===== */
@@ -1815,6 +1832,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
         </div>
+        <div class="bank-row">
+            <button type="button" id="bank-balance-btn" class="bank-balance-btn">Conectar banco</button>
+            <button type="button" id="bank-reconnect-btn" class="bank-reconnect-btn hidden">Trocar</button>
+        </div>
 
         <div class="summary-mode-row">
             <select id="summary-mode" aria-label="Modo dos cards de resumo">
@@ -2325,6 +2346,7 @@ async function checkAuth() {
         document.getElementById('loading-screen').classList.add('hidden');
         document.getElementById('app').classList.remove('hidden');
         document.getElementById('action-bar').classList.remove('hidden');
+        refreshBankBalance();
         // Se vier ?edit=<id>, abre direto o modal de edição daquela transação
         handleEditParam();
     } catch (e) {
@@ -2784,6 +2806,92 @@ async function deleteBudget() {
 }
 
 // ====== Events ======
+function loadPluggyScript() {
+    if (window.PluggyConnect) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.pluggy.ai/pluggy-connect/v2.7.0/pluggy-connect.js';
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('Não foi possível abrir a tela do banco.'));
+        document.head.appendChild(script);
+    });
+}
+
+async function bankAuthHeaders() {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session) return null;
+    return {
+        Authorization: 'Bearer ' + session.access_token,
+        'Content-Type': 'application/json'
+    };
+}
+
+async function refreshBankBalance() {
+    const btn = document.getElementById('bank-balance-btn');
+    const reconnect = document.getElementById('bank-reconnect-btn');
+    if (!btn) return;
+    const itemId = localStorage.getItem('pluggy_item_id');
+    if (!itemId) {
+        btn.textContent = 'Conectar banco';
+        if (reconnect) reconnect.classList.add('hidden');
+        return;
+    }
+    btn.textContent = 'Atualizando saldo…';
+    try {
+        const headers = await bankAuthHeaders();
+        if (!headers) throw new Error('Faça login de novo.');
+        const res = await fetch('/api/pluggy-balance?itemId=' + encodeURIComponent(itemId), { headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            if (res.status === 404) localStorage.removeItem('pluggy_item_id');
+            throw new Error(data.error || 'Não foi possível ler o saldo.');
+        }
+        btn.textContent = 'Saldo banco ' + fmtMoney(data.total || 0);
+        btn.title = (data.accounts || []).map(a => a.name + ': ' + fmtMoney(a.balance)).join('\n');
+        if (reconnect) reconnect.classList.remove('hidden');
+    } catch (e) {
+        btn.textContent = 'Conectar banco';
+        if (reconnect) reconnect.classList.add('hidden');
+        showToast(e.message || 'Erro ao ler o saldo', 'error');
+    }
+}
+
+async function connectBank(force) {
+    const btn = document.getElementById('bank-balance-btn');
+    if (force) localStorage.removeItem('pluggy_item_id');
+    btn.disabled = true;
+    btn.textContent = 'Abrindo banco…';
+    try {
+        const headers = await bankAuthHeaders();
+        if (!headers) throw new Error('Faça login de novo.');
+        await loadPluggyScript();
+        const res = await fetch('/api/pluggy-token', { method: 'POST', headers, body: '{}' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.accessToken) throw new Error(data.error || 'Não foi possível preparar a conexão.');
+        const widget = new window.PluggyConnect({
+            connectToken: data.accessToken,
+            includeSandbox: true,
+            onSuccess: (payload) => {
+                const item = (payload && payload.item) || payload || {};
+                if (!item.id) {
+                    showToast('O banco não devolveu a conexão.', 'error');
+                    return;
+                }
+                localStorage.setItem('pluggy_item_id', item.id);
+                showToast('Banco conectado', 'success');
+                refreshBankBalance();
+            },
+            onError: () => showToast('Não foi possível conectar o banco.', 'error')
+        });
+        await widget.init();
+    } catch (e) {
+        showToast(e.message || 'Erro ao conectar', 'error');
+        refreshBankBalance();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
 function setupEvents() {
     document.getElementById('logout-btn').addEventListener('click', async () => {
         await supabaseClient.auth.signOut();
@@ -2791,6 +2899,11 @@ function setupEvents() {
     });
     document.getElementById('prev-month').addEventListener('click', () => shiftMonth(-1));
     document.getElementById('next-month').addEventListener('click', () => shiftMonth(1));
+    document.getElementById('bank-balance-btn').addEventListener('click', () => {
+        if (localStorage.getItem('pluggy_item_id')) refreshBankBalance();
+        else connectBank();
+    });
+    document.getElementById('bank-reconnect-btn').addEventListener('click', () => connectBank(true));
 
     document.querySelectorAll('.tab').forEach(t => {
         t.addEventListener('click', () => switchTab(t.dataset.tab));

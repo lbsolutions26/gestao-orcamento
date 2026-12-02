@@ -1,0 +1,21 @@
+const { pluggy, requireUser } = require('./pluggy-lib');
+
+module.exports = async function handler(req, res) {
+    if (req.method !== 'POST') {
+        res.setHeader('Allow', 'POST');
+        return res.status(405).json({ error: 'Use POST' });
+    }
+    try {
+        const user = await requireUser(req);
+        if (!user) return res.status(401).json({ error: 'Faça login de novo.' });
+        const token = await pluggy('/connect_token', {
+            method: 'POST',
+            body: JSON.stringify({
+                options: { clientUserId: user.id, avoidDuplicates: true }
+            })
+        });
+        return res.status(200).json({ accessToken: token.accessToken });
+    } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message || 'Erro ao preparar a conexão.' });
+    }
+};
