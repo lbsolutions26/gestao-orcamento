@@ -2893,7 +2893,7 @@ function collectItemIds(value, found, depth) {
 
 function bankAccountLabel(account) {
     const name = String(account.displayName || '').trim();
-    if (account.company && name) return 'Saldo ' + name;
+    if (account.company) return 'Saldo Empresa';
     if (name) {
         const first = name.split(/\s+/)[0];
         return 'Saldo ' + first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
