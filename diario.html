@@ -2941,6 +2941,19 @@ function saveBankItems(ids) {
     localStorage.setItem('pluggy_items', JSON.stringify(unique));
     if (unique[0]) localStorage.setItem('pluggy_item_id', unique[0]);
     else localStorage.removeItem('pluggy_item_id');
+    return unique;
+}
+
+async function publishBankItems(ids) {
+    const unique = [...new Set((ids || []).filter(Boolean))];
+    if (!unique.length) return;
+    const headers = await bankAuthHeaders();
+    if (!headers) return;
+    await fetch('/api/pluggy-items', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ items: unique })
+    }).catch(() => {});
 }
 
 async function syncBankItemsFromAccount() {
@@ -2954,6 +2967,9 @@ async function syncBankItemsFromAccount() {
         const remote = data.items.map(item => item && item.id).filter(Boolean);
         const merged = [...new Set([...local, ...remote])];
         saveBankItems(merged);
+        const remoteKey = remote.slice().sort().join();
+        const mergedKey = merged.slice().sort().join();
+        if (merged.length && mergedKey !== remoteKey) publishBankItems(merged);
         return merged;
     } catch (e) {
         return local;
@@ -2966,6 +2982,7 @@ function rememberBankItem(id) {
     const ids = loadBankItems();
     if (!ids.includes(itemId)) ids.push(itemId);
     saveBankItems(ids);
+    publishBankItems(ids);
 }
 
 function collectItemIds(value, found, depth) {
@@ -3091,6 +3108,7 @@ async function refreshBankBalance(forceUpdate) {
         }
         bankInvestments = investments;
         saveBankItems(kept);
+        if (kept.length) publishBankItems(kept);
         renderBankButtons(accounts);
         if (failure) showToast(failure, 'error');
     } catch (e) {
