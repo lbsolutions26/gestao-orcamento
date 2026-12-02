@@ -1119,6 +1119,7 @@
         .grid-legend .lg.pending::before { background: #fffbeb; border-color: #fde68a; }
         .grid-legend .lg.overdue::before { background: #fff1f2; border-color: #fecdd3; }
         .grid-legend .lg.empty::before { background: #fafafa; }
+        .grid-filter-toggle { display: none; }
         .grid-scroll {
             overflow: auto;
             max-height: calc(100vh - 250px);
@@ -1230,6 +1231,59 @@
             font-weight: 700;
         }
         .matrix tfoot td.matrix-account { z-index: 4; }
+
+        @media (max-width: 720px) {
+            .tab { font-size: 0.8rem; padding: 12px 4px; }
+            .grid-filter-toggle {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                margin: 8px 12px 0;
+                width: calc(100% - 24px);
+                border: 1px solid var(--border);
+                background: white;
+                color: var(--text);
+                border-radius: 10px;
+                padding: 8px 12px;
+                font-size: 0.82rem;
+                font-weight: 700;
+                cursor: pointer;
+            }
+            .grid-filter-toggle.has-active { border-color: var(--primary); color: var(--primary-dark); }
+            #tab-grid .tab-filters { display: none; }
+            #tab-grid.filters-open .tab-filters { display: flex; }
+            .grid-legend {
+                flex-wrap: nowrap;
+                gap: 8px;
+                padding: 8px 12px;
+                overflow-x: auto;
+            }
+            .grid-legend-help { display: none; }
+            .grid-scroll {
+                max-height: calc(100dvh - 310px - env(safe-area-inset-bottom));
+                margin: 0 8px;
+                -webkit-overflow-scrolling: touch;
+            }
+            #tab-grid.filters-open .grid-scroll {
+                max-height: calc(100dvh - 490px - env(safe-area-inset-bottom));
+            }
+            .matrix { font-size: 0.72rem; }
+            .matrix th, .matrix td { padding: 4px 5px; }
+            .matrix th.matrix-account,
+            .matrix td.matrix-account {
+                min-width: 108px;
+                max-width: 128px;
+                font-size: 0.72rem;
+            }
+            .matrix td.matrix-account {
+                white-space: normal;
+                line-height: 1.2;
+            }
+            .matrix-cell, .matrix-total { min-width: 84px; }
+            .matrix-sort { padding: 8px 4px; }
+            .matrix-amt { font-size: 0.7rem; }
+            .matrix-status { font-size: 0.6rem; }
+        }
         .empty p { font-size: 0.95rem; }
 
         /* ===== Bill card ===== */
@@ -1900,6 +1954,7 @@
         </section>
 
         <section id="tab-grid" class="tab-section">
+            <button type="button" class="grid-filter-toggle" id="grid-filter-toggle" aria-expanded="false">Filtros</button>
             <div class="tab-filters">
                 <select id="filter-type-grid" aria-label="Filtrar por tipo">
                     <option value="all">Tudo</option>
@@ -1915,11 +1970,11 @@
                 <input type="search" id="filter-search-grid" placeholder="Buscar conta..." autocomplete="off">
             </div>
             <div class="grid-legend">
-                <span class="lg paid">Pago / recebido</span>
-                <span class="lg pending">Em aberto</span>
+                <span class="lg paid">Pago</span>
+                <span class="lg pending">Aberto</span>
                 <span class="lg overdue">Atrasada</span>
-                <span class="lg empty">Sem lançamento</span>
-                <span>Toque na célula para abrir o histórico. As colunas são os meses do ano selecionado.</span>
+                <span class="lg empty">Vazio</span>
+                <span class="grid-legend-help">Toque na célula para abrir o histórico. Deslize para o lado para ver os meses.</span>
             </div>
             <div id="grid-table"></div>
         </section>
@@ -2202,6 +2257,7 @@ const state = {
     viewMonth: null,      // 0-11
     activeTab: 'bills',
     gridSortMonth: null,  // null = alfabético; 0-11 = mês; 'total' = coluna Total
+    gridRevealKey: null,  // ano já posicionado no mês selecionado
     summaryMode: 'planned', // planned = previstas+realizadas, realized = somente pagas/recebidas
     currentGroupKey: null, // identifica a "conta" aberta no modal
     cashflowPeriod: 30,   // período em dias para visualização do fluxo de caixa (ou 'all')
@@ -2706,6 +2762,15 @@ function setupEvents() {
     document.querySelectorAll('.tab').forEach(t => {
         t.addEventListener('click', () => switchTab(t.dataset.tab));
     });
+
+    const gridToggle = document.getElementById('grid-filter-toggle');
+    if (gridToggle) {
+        gridToggle.addEventListener('click', () => {
+            const section = document.getElementById('tab-grid');
+            const open = section.classList.toggle('filters-open');
+            gridToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+    }
 
     // Filtros por aba
     ['month', 'recurring', 'paid', 'grid'].forEach(tab => {
@@ -4206,11 +4271,29 @@ function renderGrid() {
     const scroller = box.querySelector('.grid-scroll');
     const scrollLeft = scroller ? scroller.scrollLeft : 0;
     const scrollTop = scroller ? scroller.scrollTop : 0;
+    const revealKey = String(year);
+    const shouldReveal = state.gridRevealKey !== revealKey;
     box.innerHTML = `<div class="grid-scroll"><table class="matrix">${head}<tbody>${body}</tbody>${foot}</table></div>`;
     const nextScroller = box.querySelector('.grid-scroll');
-    if (nextScroller) {
+    if (nextScroller && shouldReveal) {
+        state.gridRevealKey = revealKey;
+        const current = nextScroller.querySelector('thead th.is-current');
+        const account = nextScroller.querySelector('thead th.matrix-account');
+        if (current) {
+            const scrollerRect = nextScroller.getBoundingClientRect();
+            const cellRect = current.getBoundingClientRect();
+            const accountW = account ? account.getBoundingClientRect().width : 0;
+            nextScroller.scrollLeft += cellRect.left - scrollerRect.left - accountW;
+        }
+    } else if (nextScroller) {
         nextScroller.scrollLeft = scrollLeft;
         nextScroller.scrollTop = scrollTop;
+    }
+    const gridToggle = document.getElementById('grid-filter-toggle');
+    if (gridToggle) {
+        const active = filterIsActive('grid');
+        gridToggle.classList.toggle('has-active', active);
+        gridToggle.textContent = active ? 'Filtros ativos' : 'Filtros';
     }
     box.querySelectorAll('[data-open]').forEach(el => {
         el.addEventListener('click', () => openDetail(Number(el.dataset.open)));
