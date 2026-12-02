@@ -2868,6 +2868,29 @@ function saveBankItems(ids) {
     else localStorage.removeItem('pluggy_item_id');
 }
 
+function rememberBankItem(id) {
+    const itemId = String(id || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId)) return;
+    const ids = loadBankItems();
+    if (!ids.includes(itemId)) ids.push(itemId);
+    saveBankItems(ids);
+}
+
+function collectItemIds(value, found, depth) {
+    if (value == null || depth > 6 || found.length > 10) return;
+    if (typeof value === 'string') {
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) found.push(value);
+        return;
+    }
+    if (Array.isArray(value)) {
+        value.forEach(entry => collectItemIds(entry, found, depth + 1));
+        return;
+    }
+    if (typeof value === 'object') {
+        Object.keys(value).forEach(key => collectItemIds(value[key], found, depth + 1));
+    }
+}
+
 function bankAccountLabel(account) {
     const name = String(account.displayName || '').trim();
     if (account.company && name) return 'Saldo ' + name;
@@ -2949,35 +2972,41 @@ async function connectBank() {
         const headers = await bankAuthHeaders();
         if (!headers) throw new Error('Faça login de novo.');
         await loadPluggyScript();
-        const adding = loadBankItems().length > 0;
         const res = await fetch('/api/pluggy-token', {
             method: 'POST',
             headers,
-            body: JSON.stringify({ avoidDuplicates: !adding })
+            body: JSON.stringify({ avoidDuplicates: false })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.accessToken) throw new Error(data.error || 'Não foi possível preparar a conexão.');
         const widget = new window.PluggyConnect({
             connectToken: data.accessToken,
             includeSandbox: true,
+            onEvent: (payload) => {
+                const item = payload && (payload.item || (payload.data && payload.data.item));
+                if (item && item.id) rememberBankItem(item.id);
+            },
             onSuccess: (payload) => {
                 const item = (payload && payload.item) || payload || {};
                 if (!item.id) {
                     showToast('O banco não devolveu a conexão.', 'error');
                     return;
                 }
-                const ids = loadBankItems();
-                if (!ids.includes(item.id)) ids.push(item.id);
-                saveBankItems(ids);
+                rememberBankItem(item.id);
                 showToast('Banco conectado', 'success');
                 refreshBankBalance(true);
             },
             onError: (error) => {
-                const message = error && error.message ? String(error.message) : '';
-                if (/credenciais|already exists|already_exists/i.test(message)) {
-                    showToast('Essa entrada já estava ligada. Feche a janela e clique em Adicionar de novo.', 'error');
+                const found = [];
+                collectItemIds(error, found, 0);
+                const recovered = [...new Set(found)];
+                if (recovered.length) {
+                    recovered.forEach(rememberBankItem);
+                    showToast('A conexão que já existia voltou para o diário.', 'success');
+                    refreshBankBalance(true);
                     return;
                 }
+                const message = error && error.message ? String(error.message) : '';
                 showToast(message || 'Não foi possível conectar o banco.', 'error');
             }
         });
