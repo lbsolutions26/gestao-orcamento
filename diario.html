@@ -1152,6 +1152,23 @@
             font-weight: 700;
             color: var(--text-muted);
         }
+        .matrix thead th.matrix-month,
+        .matrix thead th.matrix-account { padding: 0; }
+        .matrix-sort {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-weight: 700;
+            text-transform: capitalize;
+            cursor: pointer;
+            padding: 8px 6px;
+        }
+        .matrix thead th.matrix-account .matrix-sort { text-align: left; padding-left: 10px; }
+        .matrix-sort:hover,
+        .matrix thead th.is-sorted { color: var(--primary-dark); }
+        .matrix-sort-mark { font-size: 0.62rem; margin-left: 2px; }
         .matrix th.matrix-account,
         .matrix td.matrix-account {
             position: sticky;
@@ -2184,6 +2201,7 @@ const state = {
     viewYear: null,
     viewMonth: null,      // 0-11
     activeTab: 'bills',
+    gridSortMonth: null,  // null = alfabético; 0-11 = mês; 'total' = coluna Total
     summaryMode: 'planned', // planned = previstas+realizadas, realized = somente pagas/recebidas
     currentGroupKey: null, // identifica a "conta" aberta no modal
     cashflowPeriod: 30,   // período em dias para visualização do fluxo de caixa (ou 'all')
@@ -4069,7 +4087,7 @@ function renderGrid() {
         if (label.length > group.label.length) group.label = label;
     }
 
-    const rows = [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+    const rows = [...groups.values()];
     if (rows.length === 0) {
         const msg = filterIsActive('grid')
             ? 'Nenhum lançamento com esse filtro.'
@@ -4078,27 +4096,59 @@ function renderGrid() {
         return;
     }
 
-    const monthLabels = months.map(m =>
-        new Date(year, m, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
-    );
-    const head = `<thead><tr>
-        <th class="matrix-account">Conta</th>
-        ${months.map(m => `<th class="${m === state.viewMonth ? 'is-current' : ''}">${escapeHtml(monthLabels[m])}</th>`).join('')}
-        <th>Total</th>
-    </tr></thead>`;
-
     const monthExp = months.map(() => 0);
     const monthInc = months.map(() => 0);
-
-    const body = rows.map(row => {
+    const prepared = rows.map(row => {
         const byMonth = months.map(() => []);
         for (const t of row.txs) {
             const { y, m } = txMonth(t);
             if (y === year && byMonth[m]) byMonth[m].push(t);
         }
+        const monthTotals = byMonth.map(txs => {
+            if (!txs.length) return null;
+            return txs.reduce((s, t) => s + Number(t.amount || 0), 0);
+        });
+        byMonth.forEach((txs, m) => {
+            for (const t of txs) {
+                const v = Number(t.amount || 0);
+                if (t.type === 'income') monthInc[m] += v;
+                else monthExp[m] += v;
+            }
+        });
+        const total = monthTotals.reduce((s, v) => s + (v || 0), 0);
+        return { ...row, byMonth, monthTotals, total };
+    });
+
+    const sortKey = state.gridSortMonth;
+    prepared.sort((a, b) => {
+        if (sortKey === null || sortKey === undefined) {
+            return a.label.localeCompare(b.label, 'pt-BR');
+        }
+        const av = sortKey === 'total' ? (a.total || null) : a.monthTotals[sortKey];
+        const bv = sortKey === 'total' ? (b.total || null) : b.monthTotals[sortKey];
+        const aEmpty = av == null || av === 0;
+        const bEmpty = bv == null || bv === 0;
+        if (aEmpty && bEmpty) return a.label.localeCompare(b.label, 'pt-BR');
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
+        if (bv !== av) return bv - av;
+        return a.label.localeCompare(b.label, 'pt-BR');
+    });
+
+    const monthLabels = months.map(m =>
+        new Date(year, m, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
+    );
+    const sortMark = (key) => state.gridSortMonth === key ? '<span class="matrix-sort-mark">▼</span>' : '';
+    const head = `<thead><tr>
+        <th class="matrix-account"><button type="button" class="matrix-sort" data-sort-month="name" title="Ordenar por nome">Conta</button></th>
+        ${months.map(m => `<th class="matrix-month${m === state.viewMonth ? ' is-current' : ''}${state.gridSortMonth === m ? ' is-sorted' : ''}"><button type="button" class="matrix-sort" data-sort-month="${m}" title="Ordenar do maior para o menor">${escapeHtml(monthLabels[m])}${sortMark(m)}</button></th>`).join('')}
+        <th class="matrix-month${state.gridSortMonth === 'total' ? ' is-sorted' : ''}"><button type="button" class="matrix-sort" data-sort-month="total" title="Ordenar do maior para o menor">Total${sortMark('total')}</button></th>
+    </tr></thead>`;
+
+    const body = prepared.map(row => {
         let rowExp = 0;
         let rowInc = 0;
-        const cells = byMonth.map((txs, m) => {
+        const cells = row.byMonth.map((txs, m) => {
             const current = m === state.viewMonth ? ' is-current' : '';
             if (!txs.length) return `<td class="matrix-cell empty${current}">—</td>`;
             let exp = 0;
@@ -4110,8 +4160,6 @@ function renderGrid() {
             }
             rowExp += exp;
             rowInc += inc;
-            monthExp[m] += exp;
-            monthInc[m] += inc;
             const status = cellStatus(txs);
             const incomeOnly = inc > 0 && exp === 0;
             const statusLabel = status === 'paid'
@@ -4155,9 +4203,24 @@ function renderGrid() {
         <td class="matrix-total" title="${escapeAttr(grand.title)}">${grand.text}</td>
     </tr></tfoot>`;
 
+    const scroller = box.querySelector('.grid-scroll');
+    const scrollLeft = scroller ? scroller.scrollLeft : 0;
+    const scrollTop = scroller ? scroller.scrollTop : 0;
     box.innerHTML = `<div class="grid-scroll"><table class="matrix">${head}<tbody>${body}</tbody>${foot}</table></div>`;
+    const nextScroller = box.querySelector('.grid-scroll');
+    if (nextScroller) {
+        nextScroller.scrollLeft = scrollLeft;
+        nextScroller.scrollTop = scrollTop;
+    }
     box.querySelectorAll('[data-open]').forEach(el => {
         el.addEventListener('click', () => openDetail(Number(el.dataset.open)));
+    });
+    box.querySelectorAll('[data-sort-month]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const raw = btn.dataset.sortMonth;
+            state.gridSortMonth = raw === 'name' ? null : (raw === 'total' ? 'total' : Number(raw));
+            renderGrid();
+        });
     });
 }
 
