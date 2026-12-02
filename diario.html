@@ -265,6 +265,7 @@
         .bank-row {
             display: flex;
             justify-content: center;
+            flex-wrap: wrap;
             gap: 8px;
             margin-top: 10px;
         }
@@ -1846,9 +1847,8 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
         </div>
-        <div class="bank-row">
-            <button type="button" id="bank-balance-btn" class="bank-balance-btn">Conectar banco</button>
-            <button type="button" id="bank-reconnect-btn" class="bank-reconnect-btn hidden">Trocar</button>
+        <div class="bank-row" id="bank-row">
+            <button type="button" class="bank-balance-btn" data-bank-add>Conectar banco</button>
         </div>
 
         <div class="summary-mode-row">
@@ -2191,7 +2191,7 @@
         <header class="modal-header">
             <div class="modal-grab"></div>
             <button id="bank-modal-close" class="modal-close" aria-label="Fechar">✕</button>
-            <div class="modal-title">Saldo Rodrigo</div>
+            <div class="modal-title" id="bank-modal-title">Saldo</div>
             <div class="modal-sub" id="bank-modal-sub">Últimas movimentações</div>
         </header>
         <div class="modal-body" id="bank-modal-body" style="max-height: 62vh; overflow-y: auto;"></div>
@@ -2852,41 +2852,99 @@ async function bankAuthHeaders() {
     };
 }
 
-async function refreshBankBalance() {
-    const btn = document.getElementById('bank-balance-btn');
-    const reconnect = document.getElementById('bank-reconnect-btn');
-    if (!btn) return;
-    const itemId = localStorage.getItem('pluggy_item_id');
-    if (!itemId) {
-        btn.textContent = 'Conectar banco';
-        if (reconnect) reconnect.classList.add('hidden');
+function loadBankItems() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('pluggy_items') || '[]');
+        if (Array.isArray(saved) && saved.length) return saved.filter(Boolean);
+    } catch (e) { /* segue para o formato antigo */ }
+    const old = localStorage.getItem('pluggy_item_id');
+    return old ? [old] : [];
+}
+
+function saveBankItems(ids) {
+    const unique = [...new Set(ids.filter(Boolean))];
+    localStorage.setItem('pluggy_items', JSON.stringify(unique));
+    if (unique[0]) localStorage.setItem('pluggy_item_id', unique[0]);
+    else localStorage.removeItem('pluggy_item_id');
+}
+
+function bankAccountLabel(account) {
+    const name = String(account.displayName || '').trim();
+    if (account.company && name) return 'Saldo ' + name;
+    if (name) {
+        const first = name.split(/\s+/)[0];
+        return 'Saldo ' + first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+    }
+    return 'Saldo ' + (account.name || 'Conta');
+}
+
+function renderBankButtons(accounts) {
+    const row = document.getElementById('bank-row');
+    if (!row) return;
+    if (!accounts.length) {
+        row.innerHTML = '<button type="button" class="bank-balance-btn" data-bank-add>Conectar banco</button>';
         return;
     }
-    btn.textContent = 'Atualizando saldo…';
+    const labels = accounts.map(bankAccountLabel);
+    const seen = {};
+    labels.forEach(label => { seen[label] = (seen[label] || 0) + 1; });
+    row.innerHTML = accounts.map((account, i) => {
+        let label = labels[i];
+        if (seen[label] > 1) {
+            const extra = account.suffix || account.name;
+            if (extra) label += ' · ' + extra;
+        }
+        return `<button type="button" class="bank-balance-btn" data-account-id="${escapeAttr(account.id)}" data-item-id="${escapeAttr(account.itemId)}" data-bank-label="${escapeAttr(label)}">${escapeHtml(label)} ${fmtMoney(account.balance || 0)}</button>`;
+    }).join('') + '<button type="button" class="bank-reconnect-btn" data-bank-add>Adicionar</button>'
+        + '<button type="button" class="bank-reconnect-btn" data-bank-refresh>Atualizar</button>';
+}
+
+async function refreshBankBalance(forceUpdate) {
+    const row = document.getElementById('bank-row');
+    if (!row) return;
+    const itemIds = loadBankItems();
+    if (!itemIds.length) {
+        renderBankButtons([]);
+        return;
+    }
+    row.innerHTML = '<button type="button" class="bank-balance-btn" disabled>Atualizando saldos…</button>';
     try {
         const headers = await bankAuthHeaders();
         if (!headers) throw new Error('Faça login de novo.');
-        const res = await fetch('/api/pluggy-balance?itemId=' + encodeURIComponent(itemId), { headers });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            if (res.status === 404) localStorage.removeItem('pluggy_item_id');
-            throw new Error(data.error || 'Não foi possível ler o saldo.');
+        const kept = [];
+        const accounts = [];
+        let failure = '';
+        for (const itemId of itemIds) {
+            const url = '/api/pluggy-balance?itemId=' + encodeURIComponent(itemId) + (forceUpdate ? '&refresh=1' : '');
+            const res = await fetch(url, { headers });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                if (res.status !== 404) {
+                    failure = data.error || 'Não foi possível ler o saldo.';
+                    kept.push(itemId);
+                }
+                continue;
+            }
+            kept.push(itemId);
+            (data.accounts || []).forEach(account => accounts.push({ ...account, itemId }));
         }
-        btn.textContent = 'Saldo Rodrigo ' + fmtMoney(data.total || 0);
-        btn.title = (data.accounts || []).map(a => a.name + ': ' + fmtMoney(a.balance)).join('\n');
-        if (reconnect) reconnect.classList.remove('hidden');
+        saveBankItems(kept);
+        renderBankButtons(accounts);
+        if (failure) showToast(failure, 'error');
     } catch (e) {
-        btn.textContent = 'Conectar banco';
-        if (reconnect) reconnect.classList.add('hidden');
+        renderBankButtons([]);
         showToast(e.message || 'Erro ao ler o saldo', 'error');
     }
 }
 
-async function connectBank(force) {
-    const btn = document.getElementById('bank-balance-btn');
-    if (force) localStorage.removeItem('pluggy_item_id');
-    btn.disabled = true;
-    btn.textContent = 'Abrindo banco…';
+async function connectBank() {
+    const row = document.getElementById('bank-row');
+    const btn = row ? row.querySelector('[data-bank-add]') : null;
+    const previousLabel = btn ? btn.textContent : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Abrindo banco…';
+    }
     try {
         const headers = await bankAuthHeaders();
         if (!headers) throw new Error('Faça login de novo.');
@@ -2903,9 +2961,11 @@ async function connectBank(force) {
                     showToast('O banco não devolveu a conexão.', 'error');
                     return;
                 }
-                localStorage.setItem('pluggy_item_id', item.id);
+                const ids = loadBankItems();
+                if (!ids.includes(item.id)) ids.push(item.id);
+                saveBankItems(ids);
                 showToast('Banco conectado', 'success');
-                refreshBankBalance();
+                refreshBankBalance(true);
             },
             onError: () => showToast('Não foi possível conectar o banco.', 'error')
         });
@@ -2914,7 +2974,10 @@ async function connectBank(force) {
         showToast(e.message || 'Erro ao conectar', 'error');
         refreshBankBalance();
     } finally {
-        btn.disabled = false;
+        if (btn && document.body.contains(btn)) {
+            btn.disabled = false;
+            if (btn.textContent === 'Abrindo banco…') btn.textContent = previousLabel;
+        }
     }
 }
 
@@ -2928,19 +2991,21 @@ function closeBankStatement() {
     document.getElementById('bank-modal-overlay').classList.remove('open');
 }
 
-async function openBankStatement() {
+async function openBankStatement(accountId, itemId, label) {
     const overlay = document.getElementById('bank-modal-overlay');
     const body = document.getElementById('bank-modal-body');
     const sub = document.getElementById('bank-modal-sub');
-    const btn = document.getElementById('bank-balance-btn');
+    const title = document.getElementById('bank-modal-title');
     overlay.classList.add('open');
-    sub.textContent = btn && btn.textContent.startsWith('Saldo') ? btn.textContent.replace('Saldo Rodrigo ', '') : 'Últimas movimentações';
+    if (title) title.textContent = label || 'Saldo';
+    sub.textContent = 'Últimas movimentações';
     body.innerHTML = '<div class="empty empty-compact"><p>Carregando extrato…</p></div>';
     try {
         const headers = await bankAuthHeaders();
         if (!headers) throw new Error('Faça login de novo.');
-        const itemId = localStorage.getItem('pluggy_item_id');
-        const res = await fetch('/api/pluggy-transactions?itemId=' + encodeURIComponent(itemId), { headers });
+        const url = '/api/pluggy-transactions?itemId=' + encodeURIComponent(itemId)
+            + (accountId ? '&accountId=' + encodeURIComponent(accountId) : '');
+        const res = await fetch(url, { headers });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Não foi possível ler o extrato.');
         const rows = data.transactions || [];
@@ -2971,15 +3036,24 @@ function setupEvents() {
     });
     document.getElementById('prev-month').addEventListener('click', () => shiftMonth(-1));
     document.getElementById('next-month').addEventListener('click', () => shiftMonth(1));
-    document.getElementById('bank-balance-btn').addEventListener('click', () => {
-        if (localStorage.getItem('pluggy_item_id')) openBankStatement();
-        else connectBank();
+    document.getElementById('bank-row').addEventListener('click', (event) => {
+        const add = event.target.closest('[data-bank-add]');
+        if (add) {
+            connectBank();
+            return;
+        }
+        const refresh = event.target.closest('[data-bank-refresh]');
+        if (refresh) {
+            refreshBankBalance(true);
+            return;
+        }
+        const account = event.target.closest('[data-account-id]');
+        if (account) openBankStatement(account.dataset.accountId, account.dataset.itemId, account.dataset.bankLabel);
     });
     document.getElementById('bank-modal-close').addEventListener('click', closeBankStatement);
     document.getElementById('bank-modal-overlay').addEventListener('click', (event) => {
         if (event.target.id === 'bank-modal-overlay') closeBankStatement();
     });
-    document.getElementById('bank-reconnect-btn').addEventListener('click', () => connectBank(true));
 
     document.querySelectorAll('.tab').forEach(t => {
         t.addEventListener('click', () => switchTab(t.dataset.tab));
