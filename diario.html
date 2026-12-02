@@ -250,11 +250,12 @@
         .summary-card .sub { font-size: 1.2rem; font-weight: 700; opacity: 0.95; margin-top: 4px; white-space: nowrap; }
 
         /*
-          O seletor dos cards, a projeção de fluxo de caixa e os orçamentos
-          do mês ficam ocultos. A pagar, A receber e o saldo ficam no topo,
-          no vão ao lado das contas. Para devolver o resto, apague a classe
-          "hide-top-panels" da tag body.
+          A pagar, A receber, Saldo, o seletor dos cards, a projeção de
+          fluxo de caixa e os orçamentos do mês ficam ocultos para a tabela
+          ocupar o topo. O HTML permanece. Para mostrar de novo, apague a
+          classe "hide-top-panels" da tag body.
         */
+        body.hide-top-panels .summary,
         body.hide-top-panels .summary-mode-row,
         body.hide-top-panels .cashflow-timeline,
         body.hide-top-panels #budgets-section {
