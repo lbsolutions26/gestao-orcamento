@@ -8,6 +8,9 @@ module.exports = async function handler(req, res) {
     try {
         const user = await requireUser(req);
         if (!user) return res.status(401).json({ error: 'Faça login de novo.' });
+        const payload = typeof req.body === 'string'
+            ? JSON.parse(req.body || '{}')
+            : (req.body || {});
         const webhookUrl = process.env.PLUGGY_WEBHOOK_URL
             || 'https://gestao-orcamento-sigma.vercel.app/api/pluggy-webhook';
         const token = await pluggy('/connect_token', {
@@ -15,7 +18,7 @@ module.exports = async function handler(req, res) {
             body: JSON.stringify({
                 options: {
                     clientUserId: user.id,
-                    avoidDuplicates: true,
+                    avoidDuplicates: payload.avoidDuplicates !== false,
                     webhookUrl
                 }
             })

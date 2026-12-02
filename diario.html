@@ -2949,7 +2949,12 @@ async function connectBank() {
         const headers = await bankAuthHeaders();
         if (!headers) throw new Error('Faça login de novo.');
         await loadPluggyScript();
-        const res = await fetch('/api/pluggy-token', { method: 'POST', headers, body: '{}' });
+        const adding = loadBankItems().length > 0;
+        const res = await fetch('/api/pluggy-token', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ avoidDuplicates: !adding })
+        });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.accessToken) throw new Error(data.error || 'Não foi possível preparar a conexão.');
         const widget = new window.PluggyConnect({
@@ -2967,7 +2972,14 @@ async function connectBank() {
                 showToast('Banco conectado', 'success');
                 refreshBankBalance(true);
             },
-            onError: () => showToast('Não foi possível conectar o banco.', 'error')
+            onError: (error) => {
+                const message = error && error.message ? String(error.message) : '';
+                if (/credenciais|already exists|already_exists/i.test(message)) {
+                    showToast('Essa entrada já estava ligada. Feche a janela e clique em Adicionar de novo.', 'error');
+                    return;
+                }
+                showToast(message || 'Não foi possível conectar o banco.', 'error');
+            }
         });
         await widget.init();
     } catch (e) {
