@@ -250,13 +250,12 @@
         .summary-card .sub { font-size: 1.2rem; font-weight: 700; opacity: 0.95; margin-top: 4px; white-space: nowrap; }
 
         /*
-          Cards do topo ficam ocultos para o diário ficar mais limpo.
-          Para mostrar de novo: apague a classe "hide-top-panels" da tag <body>.
-          Isso devolve o seletor dos cards, A pagar / A receber / Balanço,
-          a projeção de fluxo de caixa e os orçamentos do mês.
+          O seletor dos cards, a projeção de fluxo de caixa e os orçamentos
+          do mês ficam ocultos. A pagar, A receber e o saldo ficam no topo,
+          no vão ao lado das contas. Para devolver o resto, apague a classe
+          "hide-top-panels" da tag body.
         */
         body.hide-top-panels .summary-mode-row,
-        body.hide-top-panels .summary,
         body.hide-top-panels .cashflow-timeline,
         body.hide-top-panels #budgets-section {
             display: none !important;
@@ -264,12 +263,30 @@
         body.hide-top-panels .month-switcher { margin-bottom: 0; }
         .header-main {
             display: flex;
-            align-items: flex-start;
-            justify-content: flex-end;
+            align-items: stretch;
             gap: 12px;
         }
-        .header-main .month-switcher { flex: 1; min-width: 0; margin-bottom: 0; }
-        .bank-row { width: 232px; flex: 0 0 232px; padding: 0; }
+        .header-side {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 8px;
+        }
+        .header-main .month-switcher { margin-bottom: 0; }
+        .header-side .summary { gap: 8px; }
+        .header-side .summary-card { text-align: left; padding: 8px 12px; }
+        .header-side .summary-card .val { font-size: 1.05rem; }
+        .header-side .summary-card .sub { font-size: 0.72rem; font-weight: 600; margin-top: 2px; }
+        .bank-row {
+            width: 250px;
+            flex: 0 0 250px;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .bank-card { flex: 1; }
         .bank-card {
             background: #121214;
             color: #ececf1;
@@ -331,7 +348,8 @@
         }
         @media (max-width: 720px) {
             .header-main { flex-wrap: wrap; }
-            .bank-row { width: min(232px, 100%); flex-basis: auto; margin-left: auto; }
+            .header-side { flex-basis: 100%; }
+            .bank-row { width: min(250px, 100%); flex-basis: auto; margin-left: auto; }
         }
         .bank-tx-row {
             display: flex;
@@ -1892,6 +1910,7 @@
         </div>
 
         <div class="header-main">
+        <div class="header-side">
         <div class="month-switcher">
             <button id="prev-month" aria-label="Mês anterior">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20"><polyline points="15 18 9 12 15 6"></polyline></svg>
@@ -1900,6 +1919,22 @@
             <button id="next-month" aria-label="Próximo mês">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
+        </div>
+        <div class="summary">
+            <div class="summary-card pending clickable" id="card-pending" title="Ver despesas por categoria">
+                <div class="lbl" id="sum-pending-label">A Pagar</div>
+                <div class="val" id="sum-pending">R$ 0</div>
+            </div>
+            <div class="summary-card income clickable" id="card-income" title="Ver receitas por categoria">
+                <div class="lbl" id="sum-income-label">A Receber</div>
+                <div class="val" id="sum-income">R$ 0</div>
+            </div>
+            <div class="summary-card balance clickable" id="card-balance" title="Ver detalhes do saldo do mês">
+                <div class="lbl">Saldo</div>
+                <div class="val" id="sum-balance">R$ 0</div>
+                <div class="sub" id="sum-balance-accum">Real: R$ 0</div>
+            </div>
+        </div>
         </div>
         <div class="bank-row" id="bank-row">
             <button type="button" class="bank-balance-btn" data-bank-add>Conectar banco</button>
@@ -1911,21 +1946,6 @@
                 <option value="planned">Cards: Previstas + realizadas</option>
                 <option value="realized">Cards: Somente realizadas</option>
             </select>
-        </div>
-
-        <div class="summary">
-            <div class="summary-card pending clickable" id="card-pending" title="Ver despesas por categoria">
-                <div class="lbl" id="sum-pending-label">A Pagar</div>
-                <div class="val" id="sum-pending">R$ 0</div>
-            </div>
-            <div class="summary-card income clickable" id="card-income" title="Ver receitas por categoria">
-                <div class="lbl" id="sum-income-label">A Receber</div>
-                <div class="val" id="sum-income">R$ 0</div>
-            </div>
-            <div class="summary-card balance clickable" id="card-balance" title="Ver detalhes do saldo do mês">
-                <div class="val" id="sum-balance">R$ 0</div>
-                <div class="sub" id="sum-balance-accum">Real: R$ 0</div>
-            </div>
         </div>
 
         <!-- Linha do Tempo de Fluxo de Caixa -->
@@ -2923,6 +2943,23 @@ function saveBankItems(ids) {
     else localStorage.removeItem('pluggy_item_id');
 }
 
+async function syncBankItemsFromAccount() {
+    const local = loadBankItems();
+    const headers = await bankAuthHeaders();
+    if (!headers) return local;
+    try {
+        const res = await fetch('/api/pluggy-items', { headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !Array.isArray(data.items)) return local;
+        const remote = data.items.map(item => item && item.id).filter(Boolean);
+        const merged = [...new Set([...local, ...remote])];
+        saveBankItems(merged);
+        return merged;
+    } catch (e) {
+        return local;
+    }
+}
+
 function rememberBankItem(id) {
     const itemId = String(id || '');
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId)) return;
@@ -3024,7 +3061,7 @@ function renderBankButtons(accounts) {
 async function refreshBankBalance(forceUpdate) {
     const row = document.getElementById('bank-row');
     if (!row) return;
-    const itemIds = loadBankItems();
+    const itemIds = await syncBankItemsFromAccount();
     if (!itemIds.length) {
         renderBankButtons([]);
         return;
