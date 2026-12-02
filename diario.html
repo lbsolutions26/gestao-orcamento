@@ -1181,6 +1181,16 @@
             padding: 8px 6px;
         }
         .matrix thead th.matrix-account .matrix-sort { text-align: left; padding-left: 10px; }
+        .matrix-group-select {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-weight: 700;
+            padding: 8px 8px;
+            cursor: pointer;
+        }
         .matrix-sort:hover,
         .matrix thead th.is-sorted { color: var(--primary-dark); }
         .matrix-sort-mark { font-size: 0.62rem; margin-left: 2px; }
@@ -1211,6 +1221,8 @@
             cursor: pointer;
         }
         .matrix-cell:hover { filter: brightness(0.97); }
+        .matrix-cell.no-open { cursor: default; }
+        .matrix-cell.no-open:hover { filter: none; }
         .matrix-cell.empty {
             background: #fafafa;
             cursor: default;
@@ -2273,6 +2285,10 @@ const state = {
     viewMonth: null,      // 0-11
     activeTab: 'bills',
     gridSortMonth: null,  // null = alfabético; 0-11 = mês; 'total' = coluna Total
+    gridGroup: (function () {
+        try { return localStorage.getItem('grid_group_mode') === 'category' ? 'category' : 'account'; }
+        catch (e) { return 'account'; }
+    })(),
     gridStatus: null,     // paid | open | overdue | empty | null
     gridRevealKey: null,  // ano já posicionado no mês selecionado
     summaryMode: 'planned', // planned = previstas+realizadas, realized = somente pagas/recebidas
@@ -4182,13 +4198,18 @@ function renderGrid() {
     const filtered = applyFilter(yearTx, state.filters.grid);
     const months = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
+    const byCategory = state.gridGroup === 'category';
     const groups = new Map();
     for (const t of filtered) {
-        const key = groupKeyOf(t);
-        if (!groups.has(key)) groups.set(key, { label: groupLabelOf(t), txs: [] });
+        const key = byCategory
+            ? ('cat::' + ((t.category || '').trim().toLowerCase() || 'sem categoria'))
+            : groupKeyOf(t);
+        const label = byCategory
+            ? ((t.category || '').trim() || 'Sem categoria')
+            : groupLabelOf(t);
+        if (!groups.has(key)) groups.set(key, { label, txs: [] });
         const group = groups.get(key);
         group.txs.push(t);
-        const label = groupLabelOf(t);
         if (label.length > group.label.length) group.label = label;
     }
 
@@ -4257,7 +4278,10 @@ function renderGrid() {
     );
     const sortMark = (key) => state.gridSortMonth === key ? '<span class="matrix-sort-mark">▼</span>' : '';
     const head = `<thead><tr>
-        <th class="matrix-account"><button type="button" class="matrix-sort" data-sort-month="name" title="Ordenar por nome">Conta</button></th>
+        <th class="matrix-account"><select class="matrix-group-select" data-grid-group aria-label="Agrupar as linhas">
+            <option value="account"${state.gridGroup === 'category' ? '' : ' selected'}>Conta</option>
+            <option value="category"${state.gridGroup === 'category' ? ' selected' : ''}>Categoria</option>
+        </select></th>
         ${months.map(m => `<th class="matrix-month${m === state.viewMonth ? ' is-current' : ''}${state.gridSortMonth === m ? ' is-sorted' : ''}"><button type="button" class="matrix-sort" data-sort-month="${m}" title="Ordenar do maior para o menor">${escapeHtml(monthLabels[m])}${sortMark(m)}</button></th>`).join('')}
         <th class="matrix-month${state.gridSortMonth === 'total' ? ' is-sorted' : ''}"><button type="button" class="matrix-sort" data-sort-month="total" title="Ordenar do maior para o menor">Total${sortMark('total')}</button></th>
     </tr></thead>`;
@@ -4285,8 +4309,20 @@ function renderGrid() {
                 : status === 'today' ? 'Hoje'
                 : (incomeOnly ? 'A receber' : 'A pagar');
             const multi = txs.length > 1 ? ` <span class="matrix-multi">${txs.length}×</span>` : '';
-            const tip = txs.map(t => `${fmtMoney(t.amount)} · ${isPaid(t) ? 'pago' : 'em aberto'}`).join(' | ');
-            return `<td class="matrix-cell ${status}${current}" data-open="${txs[0].id}" title="${escapeAttr(tip)}">
+            const accounts = new Map();
+            for (const t of txs) {
+                const key = groupKeyOf(t);
+                if (!accounts.has(key)) accounts.set(key, { label: groupLabelOf(t), amount: 0, id: t.id });
+                accounts.get(key).amount += Number(t.amount || 0);
+            }
+            const oneAccount = accounts.size === 1;
+            const listed = [...accounts.values()];
+            const tip = oneAccount
+                ? txs.map(t => `${fmtMoney(t.amount)} · ${isPaid(t) ? 'pago' : 'em aberto'}`).join(' | ')
+                : listed.slice(0, 8).map(a => `${a.label}: ${fmtMoney(a.amount)}`).join(' | ')
+                    + (listed.length > 8 ? ` | e mais ${listed.length - 8}` : '');
+            const openAttr = oneAccount ? ` data-open="${listed[0].id}"` : '';
+            return `<td class="matrix-cell ${status}${current}${oneAccount ? '' : ' no-open'}"${openAttr} title="${escapeAttr(tip)}">
                 <div class="matrix-amt">${fmtMoney(exp + inc)}${multi}</div>
                 <div class="matrix-status">${statusLabel}</div>
             </td>`;
@@ -4360,6 +4396,13 @@ function renderGrid() {
         btn.addEventListener('click', () => {
             const raw = btn.dataset.sortMonth;
             state.gridSortMonth = raw === 'name' ? null : (raw === 'total' ? 'total' : Number(raw));
+            renderGrid();
+        });
+    });
+    box.querySelectorAll('[data-grid-group]').forEach(sel => {
+        sel.addEventListener('change', () => {
+            state.gridGroup = sel.value === 'category' ? 'category' : 'account';
+            try { localStorage.setItem('grid_group_mode', state.gridGroup); } catch (e) {}
             renderGrid();
         });
     });
