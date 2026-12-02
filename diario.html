@@ -262,24 +262,81 @@
             display: none !important;
         }
         body.hide-top-panels .month-switcher { margin-bottom: 0; }
-        .bank-row {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 10px;
+        .bank-row { padding: 12px 16px 0; }
+        .bank-board {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
         }
+        .bank-board.single { grid-template-columns: 1fr; }
+        .bank-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 14px 14px 6px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        }
+        .bank-card-kicker {
+            font-size: 0.72rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+        .bank-card-total {
+            font-size: 1.65rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: #059669;
+            margin: 2px 0 8px;
+            font-variant-numeric: tabular-nums;
+        }
+        .bank-card-total.neg { color: #9f1239; }
+        .bank-card-sub { color: var(--text-muted); font-size: 0.75rem; margin-top: -6px; margin-bottom: 8px; }
+        .bank-line {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: transparent;
+            border: none;
+            border-top: 1px solid var(--border);
+            padding: 10px 2px;
+            cursor: pointer;
+            text-align: left;
+            font: inherit;
+            color: inherit;
+        }
+        .bank-line:hover { background: #f8fafc; }
+        .bank-line-name { font-weight: 700; font-size: 0.92rem; }
+        .bank-line-meta { display: block; color: var(--text-muted); font-size: 0.75rem; font-weight: 500; margin-top: 1px; }
+        .bank-line-amt { font-weight: 800; color: #059669; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .bank-line-amt.neg { color: #9f1239; }
+        .bank-bar {
+            height: 6px;
+            border-radius: 99px;
+            background: #f3e8ff;
+            margin: 6px 0 8px;
+            overflow: hidden;
+        }
+        .bank-bar > span { display: block; height: 100%; background: #7c3aed; border-radius: 99px; }
+        .bank-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
         .bank-balance-btn, .bank-reconnect-btn {
-            background: rgba(255,255,255,0.16);
-            color: white;
-            border: 1px solid rgba(255,255,255,0.28);
+            background: white;
+            color: var(--primary-dark);
+            border: 1px solid var(--border);
             border-radius: 999px;
             padding: 6px 14px;
             font-size: 0.82rem;
             font-weight: 700;
             cursor: pointer;
         }
-        .bank-reconnect-btn { background: transparent; font-weight: 600; }
+        .bank-reconnect-btn { font-weight: 600; }
+        @media (max-width: 720px) {
+            .bank-board { grid-template-columns: 1fr; }
+            .bank-card-total { font-size: 1.45rem; }
+        }
         .bank-tx-row {
             display: flex;
             justify-content: space-between;
@@ -1847,9 +1904,6 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
         </div>
-        <div class="bank-row" id="bank-row">
-            <button type="button" class="bank-balance-btn" data-bank-add>Conectar banco</button>
-        </div>
 
         <div class="summary-mode-row">
             <select id="summary-mode" aria-label="Modo dos cards de resumo">
@@ -1931,6 +1985,10 @@
             </div>
         </div>
     </header>
+
+    <div class="bank-row" id="bank-row">
+        <button type="button" class="bank-balance-btn" data-bank-add>Conectar banco</button>
+    </div>
 
     <!-- Seção de Budgets -->
     <div class="budgets-section" id="budgets-section" style="display: none;">
@@ -2901,25 +2959,95 @@ function bankAccountLabel(account) {
     return 'Saldo ' + (account.name || 'Conta');
 }
 
+let bankInvestments = [];
+
+function bankGroups(accounts) {
+    const groups = [];
+    accounts.forEach(account => {
+        let label = bankAccountLabel(account);
+        const same = groups.filter(group => group.label === label);
+        if (same.length && (account.suffix || account.name)) label += ' · ' + (account.suffix || account.name);
+        let group = groups.find(item => item.label === label);
+        if (!group) {
+            group = { label, short: label.replace(/^Saldo\s+/, ''), balance: 0, accounts: [] };
+            groups.push(group);
+        }
+        group.balance += Number(account.balance || 0);
+        group.accounts.push(account);
+    });
+    return groups.sort((a, b) => b.balance - a.balance);
+}
+
+function investmentTypeLabel(type) {
+    const names = {
+        FIXED_INCOME: 'Renda fixa',
+        EQUITY: 'Ações',
+        ETF: 'ETF',
+        MUTUAL_FUND: 'Fundos',
+        SECURITY: 'Títulos',
+        COE: 'COE'
+    };
+    return names[type] || 'Outros';
+}
+
+function bankShare(value, total) {
+    if (!total) return '0%';
+    return (Math.abs(value) / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+}
+
 function renderBankButtons(accounts) {
     const row = document.getElementById('bank-row');
     if (!row) return;
     if (!accounts.length) {
+        bankInvestments = [];
         row.innerHTML = '<button type="button" class="bank-balance-btn" data-bank-add>Conectar banco</button>';
         return;
     }
-    const labels = accounts.map(bankAccountLabel);
-    const seen = {};
-    labels.forEach(label => { seen[label] = (seen[label] || 0) + 1; });
-    row.innerHTML = accounts.map((account, i) => {
-        let label = labels[i];
-        if (seen[label] > 1) {
-            const extra = account.suffix || account.name;
-            if (extra) label += ' · ' + extra;
-        }
-        return `<button type="button" class="bank-balance-btn" data-account-id="${escapeAttr(account.id)}" data-item-id="${escapeAttr(account.itemId)}" data-bank-label="${escapeAttr(label)}">${escapeHtml(label)} ${fmtMoney(account.balance || 0)}</button>`;
-    }).join('') + '<button type="button" class="bank-reconnect-btn" data-bank-add>Adicionar</button>'
-        + '<button type="button" class="bank-reconnect-btn" data-bank-refresh>Atualizar</button>';
+    const groups = bankGroups(accounts);
+    const bankTotal = groups.reduce((sum, group) => sum + group.balance, 0);
+    const bankBase = groups.reduce((sum, group) => sum + Math.abs(group.balance), 0);
+    const accountRows = groups.map(group => {
+        const main = group.accounts.slice().sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance))[0];
+        const count = group.accounts.length === 1 ? '1 conta' : group.accounts.length + ' contas';
+        return `<button type="button" class="bank-line" data-account-id="${escapeAttr(main.id)}" data-item-id="${escapeAttr(main.itemId)}" data-bank-label="${escapeAttr(group.label)}">
+            <span><span class="bank-line-name">${escapeHtml(group.short)}</span><span class="bank-line-meta">${count} · ${bankShare(group.balance, bankBase)}</span></span>
+            <span class="bank-line-amt${group.balance < 0 ? ' neg' : ''}">${fmtMoney(group.balance)}</span>
+        </button>`;
+    }).join('');
+
+    const byType = {};
+    bankInvestments.forEach(item => {
+        const key = item.type || 'OTHER';
+        if (!byType[key]) byType[key] = { type: key, balance: 0, count: 0 };
+        byType[key].balance += Number(item.balance || 0);
+        byType[key].count += 1;
+    });
+    const investmentGroups = Object.values(byType).sort((a, b) => b.balance - a.balance);
+    const investmentTotal = investmentGroups.reduce((sum, group) => sum + group.balance, 0);
+    const investmentCount = bankInvestments.length;
+    const investmentCard = investmentGroups.length ? `<section class="bank-card">
+        <div class="bank-card-kicker">Investimentos</div>
+        <div class="bank-card-total${investmentTotal < 0 ? ' neg' : ''}">${fmtMoney(investmentTotal)}</div>
+        <div class="bank-card-sub">${investmentGroups.length === 1 ? '1 classe' : investmentGroups.length + ' classes'} · ${investmentCount === 1 ? '1 ativo' : investmentCount + ' ativos'}</div>
+        ${investmentGroups.map(group => `<div class="bank-line" style="cursor:default">
+            <span><span class="bank-line-name">${escapeHtml(investmentTypeLabel(group.type))}</span><span class="bank-line-meta">${group.count === 1 ? '1 ativo' : group.count + ' ativos'} · ${bankShare(group.balance, Math.abs(investmentTotal) || 1)}</span></span>
+            <span class="bank-line-amt${group.balance < 0 ? ' neg' : ''}">${fmtMoney(group.balance)}</span>
+        </div>
+        <div class="bank-bar"><span style="width:${Math.min(100, Math.abs(group.balance) / (Math.abs(investmentTotal) || 1) * 100)}%"></span></div>`).join('')}
+    </section>` : '';
+
+    row.innerHTML = `<div class="bank-board${investmentCard ? '' : ' single'}">
+        <section class="bank-card">
+            <div class="bank-card-kicker">Contas bancárias</div>
+            <div class="bank-card-total${bankTotal < 0 ? ' neg' : ''}">${fmtMoney(bankTotal)}</div>
+            ${accountRows}
+        </section>
+        ${investmentCard}
+    </div>
+    <div class="bank-actions">
+        <button type="button" class="bank-reconnect-btn" data-bank-add>Adicionar</button>
+        <button type="button" class="bank-reconnect-btn" data-bank-refresh>Atualizar</button>
+    </div>`;
 }
 
 async function refreshBankBalance(forceUpdate) {
@@ -2936,6 +3064,7 @@ async function refreshBankBalance(forceUpdate) {
         if (!headers) throw new Error('Faça login de novo.');
         const kept = [];
         const accounts = [];
+        const investments = [];
         let failure = '';
         for (const itemId of itemIds) {
             const url = '/api/pluggy-balance?itemId=' + encodeURIComponent(itemId) + (forceUpdate ? '&refresh=1' : '');
@@ -2950,7 +3079,9 @@ async function refreshBankBalance(forceUpdate) {
             }
             kept.push(itemId);
             (data.accounts || []).forEach(account => accounts.push({ ...account, itemId }));
+            (data.investments || []).forEach(item => investments.push(item));
         }
+        bankInvestments = investments;
         saveBankItems(kept);
         renderBankButtons(accounts);
         if (failure) showToast(failure, 'error');

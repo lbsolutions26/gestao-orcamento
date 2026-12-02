@@ -29,10 +29,10 @@ module.exports = async function handler(req, res) {
         if (!user) return res.status(401).json({ error: 'Faça login de novo.' });
         const data = await pluggy('/accounts?itemId=' + encodeURIComponent(itemId));
         const list = Array.isArray(data) ? data : (data.results || []);
-        let identity = null;
-        try {
-            identity = await pluggy('/identity?itemId=' + encodeURIComponent(itemId));
-        } catch (e) { /* o nome segue pelo titular da conta, se vier */ }
+        const [identity, investmentData] = await Promise.all([
+            pluggy('/identity?itemId=' + encodeURIComponent(itemId)).catch(() => null),
+            pluggy('/investments?itemId=' + encodeURIComponent(itemId)).catch(() => null)
+        ]);
         const accounts = list.map(a => {
             const named = accountDisplay(identity, a.owner || '');
             const digits = String(a.number || '').replace(/\D/g, '');
@@ -50,7 +50,14 @@ module.exports = async function handler(req, res) {
         const bank = accounts.filter(a => a.type === 'BANK');
         const chosen = bank.length ? bank : accounts;
         const total = chosen.reduce((sum, a) => sum + a.balance, 0);
-        return res.status(200).json({ accounts: chosen, total });
+        const investmentRows = Array.isArray(investmentData) ? investmentData : ((investmentData && investmentData.results) || []);
+        const investments = investmentRows.map(item => ({
+            id: item.id,
+            name: item.name || 'Investimento',
+            type: item.type || 'OTHER',
+            balance: Number(item.balance != null ? item.balance : item.amount || 0)
+        })).filter(item => item.balance);
+        return res.status(200).json({ accounts: chosen, total, investments });
     } catch (e) {
         const status = e.status === 404 ? 404 : (e.status || 500);
         return res.status(status).json({ error: e.message || 'Não foi possível ler o saldo.' });
