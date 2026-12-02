@@ -1039,13 +1039,19 @@
         .split-col-head {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 8px;
+            gap: 10px;
             padding: 12px 14px;
         }
         .split-col-title {
             font-size: 0.98rem;
             font-weight: 700;
+        }
+        .split-col-sum {
+            margin-left: auto;
+            font-weight: 700;
+            font-size: 0.95rem;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
         .split-col-pending .split-col-head {
             background: #fff1f2;
@@ -1085,6 +1091,128 @@
         }
         .empty-compact { padding: 28px 16px; }
         .empty .emoji { font-size: 3rem; display: block; margin-bottom: 12px; }
+
+        /* ===== Grade contas × meses ===== */
+        .grid-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            align-items: center;
+            padding: 0 16px 10px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .grid-legend .lg {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+        }
+        .grid-legend .lg::before {
+            content: '';
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            border: 1px solid var(--border);
+        }
+        .grid-legend .lg.paid::before { background: #ecfdf5; border-color: #a7f3d0; }
+        .grid-legend .lg.pending::before { background: #fffbeb; border-color: #fde68a; }
+        .grid-legend .lg.overdue::before { background: #fff1f2; border-color: #fecdd3; }
+        .grid-legend .lg.empty::before { background: #fafafa; }
+        .grid-scroll {
+            overflow: auto;
+            max-height: calc(100vh - 250px);
+            margin: 0 12px 12px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: white;
+        }
+        .matrix {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: max-content;
+            min-width: 100%;
+            font-size: 0.78rem;
+        }
+        .matrix th, .matrix td {
+            border-bottom: 1px solid var(--border);
+            border-right: 1px solid #f3f4f6;
+            padding: 6px 8px;
+            vertical-align: middle;
+            background: white;
+        }
+        .matrix thead th {
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            background: #f8fafc;
+            font-size: 0.72rem;
+            text-transform: capitalize;
+            text-align: center;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+        .matrix th.matrix-account,
+        .matrix td.matrix-account {
+            position: sticky;
+            left: 0;
+            z-index: 2;
+            text-align: left;
+            min-width: 180px;
+            max-width: 240px;
+            background: #fff;
+            font-weight: 600;
+            box-shadow: 2px 0 0 #e5e7eb;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .matrix thead th.matrix-account {
+            z-index: 4;
+            background: #f8fafc;
+        }
+        .matrix th.is-current { background: #eef2ff; color: var(--primary-dark); }
+        .matrix td.is-current { box-shadow: inset 2px 0 0 #c7d2fe, inset -2px 0 0 #c7d2fe; }
+        .matrix-cell {
+            min-width: 104px;
+            text-align: right;
+            cursor: pointer;
+        }
+        .matrix-cell:hover { filter: brightness(0.97); }
+        .matrix-cell.empty {
+            background: #fafafa;
+            cursor: default;
+            color: #d1d5db;
+            text-align: center;
+        }
+        .matrix-cell.empty:hover { filter: none; }
+        .matrix-cell.paid { background: #ecfdf5; color: #065f46; }
+        .matrix-cell.pending { background: #fffbeb; color: #92400e; }
+        .matrix-cell.today { background: #fff7ed; color: #9a3412; }
+        .matrix-cell.overdue { background: #fff1f2; color: #9f1239; }
+        .matrix-amt {
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .matrix-status { font-size: 0.68rem; font-weight: 700; }
+        .matrix-multi { font-weight: 600; opacity: 0.75; }
+        .matrix-total {
+            font-weight: 700;
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            background: #f8fafc !important;
+            min-width: 104px;
+        }
+        .matrix tfoot td {
+            position: sticky;
+            bottom: 0;
+            z-index: 2;
+            background: #f8fafc;
+            font-weight: 700;
+        }
+        .matrix tfoot td.matrix-account { z-index: 4; }
         .empty p { font-size: 0.95rem; }
 
         /* ===== Bill card ===== */
@@ -1687,6 +1815,7 @@
 
     <nav class="tabs">
         <button class="tab active" data-tab="bills">Lançamentos</button>
+        <button class="tab" data-tab="grid">Grade</button>
         <button class="tab" data-tab="recurring">Recorrentes <span class="badge" id="badge-recurring" style="display:none;">0</span></button>
     </nav>
 
@@ -1710,6 +1839,7 @@
                 <div class="split-col split-col-pending">
                     <div class="split-col-head">
                         <div class="split-col-title">Por pagar</div>
+                        <div class="split-col-sum" id="sum-col-pending">R$ 0,00</div>
                         <span class="count-pill" id="badge-month">0</span>
                     </div>
                     <div id="list-pending"></div>
@@ -1718,6 +1848,7 @@
                 <div class="split-col split-col-paid">
                     <div class="split-col-head">
                         <div class="split-col-title">Pagas</div>
+                        <div class="split-col-sum" id="sum-col-paid">R$ 0,00</div>
                         <span class="count-pill" id="badge-paid">0</span>
                     </div>
                     <div id="list-paid"></div>
@@ -1749,6 +1880,31 @@
                 <div class="section-title">Todas as recorrentes</div>
             </div>
             <div id="list-recurring-all"></div>
+        </section>
+
+        <section id="tab-grid" class="tab-section">
+            <div class="tab-filters">
+                <select id="filter-type-grid" aria-label="Filtrar por tipo">
+                    <option value="all">Tudo</option>
+                    <option value="expense">Despesas</option>
+                    <option value="income">Receitas</option>
+                </select>
+                <select id="filter-category-grid" aria-label="Filtrar por categoria">
+                    <option value="all">Categoria</option>
+                </select>
+                <select id="filter-supplier-grid" aria-label="Filtrar por fornecedor">
+                    <option value="all">Fornecedor</option>
+                </select>
+                <input type="search" id="filter-search-grid" placeholder="Buscar conta..." autocomplete="off">
+            </div>
+            <div class="grid-legend">
+                <span class="lg paid">Pago / recebido</span>
+                <span class="lg pending">Em aberto</span>
+                <span class="lg overdue">Atrasada</span>
+                <span class="lg empty">Sem lançamento</span>
+                <span>Toque na célula para abrir o histórico. As colunas são os meses do ano selecionado.</span>
+            </div>
+            <div id="grid-table"></div>
         </section>
     </main>
 </div>
@@ -2034,7 +2190,8 @@ const state = {
     filters: {            // filtros por aba
         month:     { type: 'all', search: '', category: 'all', supplier: 'all' },
         recurring: { type: 'all', search: '', category: 'all', supplier: 'all' },
-        paid:      { type: 'all', search: '', category: 'all', supplier: 'all' }
+        paid:      { type: 'all', search: '', category: 'all', supplier: 'all' },
+        grid:      { type: 'all', search: '', category: 'all', supplier: 'all' }
     }
 };
 
@@ -2533,7 +2690,7 @@ function setupEvents() {
     });
 
     // Filtros por aba
-    ['month', 'recurring', 'paid'].forEach(tab => {
+    ['month', 'recurring', 'paid', 'grid'].forEach(tab => {
         const sel = document.getElementById(`filter-type-${tab}`);
         const inp = document.getElementById(`filter-search-${tab}`);
         const cat = document.getElementById(`filter-category-${tab}`);
@@ -3245,6 +3402,9 @@ function getTabSourceList(tab) {
     if (tab === 'recurring') {
         return state.allTx.filter(t => t.is_recurring);
     }
+    if (tab === 'grid') {
+        return state.allTx.filter(t => txMonth(t).y === state.viewYear);
+    }
     // month e paid usam transações do mês visualizado
     const monthTx = state.allTx.filter(t => {
         const { y, m } = txMonth(t);
@@ -3839,14 +3999,166 @@ function render() {
     refreshTabFilterOptions('month');
     refreshTabFilterOptions('paid');
     refreshTabFilterOptions('recurring');
+    refreshTabFilterOptions('grid');
     const pending = applyFilter(monthTx.filter(t => !isPaid(t)), state.filters.month);
     const paid    = applyFilter(monthTx.filter(t => isPaid(t)),  state.filters.month);
 
     renderPendingList(pending);
     renderPaidList(paid);
     renderRecurring(monthTx);
+    renderGrid();
     renderBudgets();
     renderCashflowTimeline();
+}
+
+function columnSumLabel(list) {
+    let expenses = 0;
+    let incomes = 0;
+    for (const t of list) {
+        const v = Number(t.amount || 0);
+        if (t.type === 'income') incomes += v;
+        else expenses += v;
+    }
+    const title = (expenses && incomes)
+        ? `Despesas ${fmtMoney(expenses)} + receitas ${fmtMoney(incomes)}`
+        : '';
+    return { text: fmtMoney(expenses + incomes), title };
+}
+
+function setColumnSum(id, list) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const { text, title } = columnSumLabel(list);
+    el.textContent = text;
+    el.title = title;
+}
+
+function cellStatus(txs) {
+    let anyOverdue = false;
+    let anyToday = false;
+    let anyPending = false;
+    for (const t of txs) {
+        if (isPaid(t)) continue;
+        const st = dueStatus(t);
+        if (st === 'overdue') anyOverdue = true;
+        else if (st === 'today') anyToday = true;
+        else anyPending = true;
+    }
+    if (anyOverdue) return 'overdue';
+    if (anyToday) return 'today';
+    if (anyPending) return 'pending';
+    return 'paid';
+}
+
+function renderGrid() {
+    const box = document.getElementById('grid-table');
+    if (!box) return;
+
+    const year = state.viewYear;
+    const yearTx = state.allTx.filter(t => txMonth(t).y === year);
+    const filtered = applyFilter(yearTx, state.filters.grid);
+    const months = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+    const groups = new Map();
+    for (const t of filtered) {
+        const key = groupKeyOf(t);
+        if (!groups.has(key)) groups.set(key, { label: groupLabelOf(t), txs: [] });
+        const group = groups.get(key);
+        group.txs.push(t);
+        const label = groupLabelOf(t);
+        if (label.length > group.label.length) group.label = label;
+    }
+
+    const rows = [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+    if (rows.length === 0) {
+        const msg = filterIsActive('grid')
+            ? 'Nenhum lançamento com esse filtro.'
+            : 'Nenhuma conta neste ano.';
+        box.innerHTML = `<div class="empty empty-compact"><p>${msg}</p></div>`;
+        return;
+    }
+
+    const monthLabels = months.map(m =>
+        new Date(year, m, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
+    );
+    const head = `<thead><tr>
+        <th class="matrix-account">Conta</th>
+        ${months.map(m => `<th class="${m === state.viewMonth ? 'is-current' : ''}">${escapeHtml(monthLabels[m])}</th>`).join('')}
+        <th>Total</th>
+    </tr></thead>`;
+
+    const monthExp = months.map(() => 0);
+    const monthInc = months.map(() => 0);
+
+    const body = rows.map(row => {
+        const byMonth = months.map(() => []);
+        for (const t of row.txs) {
+            const { y, m } = txMonth(t);
+            if (y === year && byMonth[m]) byMonth[m].push(t);
+        }
+        let rowExp = 0;
+        let rowInc = 0;
+        const cells = byMonth.map((txs, m) => {
+            const current = m === state.viewMonth ? ' is-current' : '';
+            if (!txs.length) return `<td class="matrix-cell empty${current}">—</td>`;
+            let exp = 0;
+            let inc = 0;
+            for (const t of txs) {
+                const v = Number(t.amount || 0);
+                if (t.type === 'income') inc += v;
+                else exp += v;
+            }
+            rowExp += exp;
+            rowInc += inc;
+            monthExp[m] += exp;
+            monthInc[m] += inc;
+            const status = cellStatus(txs);
+            const incomeOnly = inc > 0 && exp === 0;
+            const statusLabel = status === 'paid'
+                ? (incomeOnly ? 'Recebido' : 'Pago')
+                : status === 'overdue' ? 'Atrasada'
+                : status === 'today' ? 'Hoje'
+                : (incomeOnly ? 'A receber' : 'A pagar');
+            const multi = txs.length > 1 ? ` <span class="matrix-multi">${txs.length}×</span>` : '';
+            const tip = txs.map(t => `${fmtMoney(t.amount)} · ${isPaid(t) ? 'pago' : 'em aberto'}`).join(' | ');
+            return `<td class="matrix-cell ${status}${current}" data-open="${txs[0].id}" title="${escapeAttr(tip)}">
+                <div class="matrix-amt">${fmtMoney(exp + inc)}${multi}</div>
+                <div class="matrix-status">${statusLabel}</div>
+            </td>`;
+        }).join('');
+        const rowSum = columnSumLabel([
+            { type: 'expense', amount: rowExp },
+            { type: 'income', amount: rowInc }
+        ]);
+        return `<tr>
+            <td class="matrix-account" title="${escapeAttr(row.label)}">${escapeHtml(row.label)}</td>
+            ${cells}
+            <td class="matrix-total" title="${escapeAttr(rowSum.title)}">${rowSum.text}</td>
+        </tr>`;
+    }).join('');
+
+    const footCells = months.map(m => {
+        const current = m === state.viewMonth ? ' is-current' : '';
+        const sum = columnSumLabel([
+            { type: 'expense', amount: monthExp[m] },
+            { type: 'income', amount: monthInc[m] }
+        ]);
+        return `<td class="matrix-total${current}" title="${escapeAttr(sum.title)}">${sum.text}</td>`;
+    }).join('');
+    const grand = columnSumLabel([
+        { type: 'expense', amount: monthExp.reduce((s, v) => s + v, 0) },
+        { type: 'income', amount: monthInc.reduce((s, v) => s + v, 0) }
+    ]);
+    const foot = `<tfoot><tr>
+        <td class="matrix-account">Total</td>
+        ${footCells}
+        <td class="matrix-total" title="${escapeAttr(grand.title)}">${grand.text}</td>
+    </tr></tfoot>`;
+
+    box.innerHTML = `<div class="grid-scroll"><table class="matrix">${head}<tbody>${body}</tbody>${foot}</table></div>`;
+    box.querySelectorAll('[data-open]').forEach(el => {
+        el.addEventListener('click', () => openDetail(Number(el.dataset.open)));
+    });
 }
 
 function renderPendingList(pending) {
@@ -3856,6 +4168,7 @@ function renderPendingList(pending) {
         badge.textContent = pending.length;
         badge.style.display = '';
     }
+    setColumnSum('sum-col-pending', pending);
     if (pending.length === 0) {
         const msg = filterIsActive('month')
             ? 'Nenhum lançamento com esse filtro.'
@@ -3887,6 +4200,7 @@ function renderPaidList(paid) {
         badge.textContent = paid.length;
         badge.style.display = '';
     }
+    setColumnSum('sum-col-paid', paid);
     if (paid.length === 0) {
         const msg = filterIsActive('month')
             ? 'Nenhum lançamento com esse filtro.'
