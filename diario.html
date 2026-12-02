@@ -1231,6 +1231,8 @@
             font-weight: 700;
         }
         .matrix tfoot td.matrix-account { z-index: 4; }
+        .matrix tfoot td.matrix-net-pos { color: #065f46; }
+        .matrix tfoot td.matrix-net-neg { color: #9f1239; }
 
         @media (max-width: 720px) {
             .tab { font-size: 0.8rem; padding: 12px 4px; }
@@ -4250,22 +4252,28 @@ function renderGrid() {
         </tr>`;
     }).join('');
 
+    const netLabel = (income, expense) => {
+        const net = income - expense;
+        const cls = net < 0 ? 'matrix-net-neg' : (net > 0 ? 'matrix-net-pos' : '');
+        return {
+            text: fmtMoney(net),
+            title: `Recebimentos ${fmtMoney(income)} − a pagar ${fmtMoney(expense)}`,
+            cls
+        };
+    };
     const footCells = months.map(m => {
         const current = m === state.viewMonth ? ' is-current' : '';
-        const sum = columnSumLabel([
-            { type: 'expense', amount: monthExp[m] },
-            { type: 'income', amount: monthInc[m] }
-        ]);
-        return `<td class="matrix-total${current}" title="${escapeAttr(sum.title)}">${sum.text}</td>`;
+        const net = netLabel(monthInc[m], monthExp[m]);
+        return `<td class="matrix-total ${net.cls}${current}" title="${escapeAttr(net.title)}">${net.text}</td>`;
     }).join('');
-    const grand = columnSumLabel([
-        { type: 'expense', amount: monthExp.reduce((s, v) => s + v, 0) },
-        { type: 'income', amount: monthInc.reduce((s, v) => s + v, 0) }
-    ]);
+    const grand = netLabel(
+        monthInc.reduce((s, v) => s + v, 0),
+        monthExp.reduce((s, v) => s + v, 0)
+    );
     const foot = `<tfoot><tr>
-        <td class="matrix-account">Total</td>
+        <td class="matrix-account" title="Recebimentos menos a pagar">Saldo</td>
         ${footCells}
-        <td class="matrix-total" title="${escapeAttr(grand.title)}">${grand.text}</td>
+        <td class="matrix-total ${grand.cls}" title="${escapeAttr(grand.title)}">${grand.text}</td>
     </tr></tfoot>`;
 
     const scroller = box.querySelector('.grid-scroll');
