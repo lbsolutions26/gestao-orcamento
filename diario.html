@@ -1119,6 +1119,20 @@
         .grid-legend .lg.pending::before { background: #fffbeb; border-color: #fde68a; }
         .grid-legend .lg.overdue::before { background: #fff1f2; border-color: #fecdd3; }
         .grid-legend .lg.empty::before { background: #fafafa; }
+        button.lg {
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font: inherit;
+            font-weight: 600;
+            border-radius: 999px;
+            padding: 4px 8px;
+            cursor: pointer;
+        }
+        button.lg.paid.active { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+        button.lg.pending.active { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+        button.lg.overdue.active { background: #fff1f2; color: #9f1239; border-color: #fecdd3; }
+        button.lg.empty.active { background: #f8fafc; color: var(--text); border-color: var(--border); }
         .grid-filter-toggle { display: none; }
         .grid-scroll {
             overflow: auto;
@@ -1972,11 +1986,11 @@
                 <input type="search" id="filter-search-grid" placeholder="Buscar conta..." autocomplete="off">
             </div>
             <div class="grid-legend">
-                <span class="lg paid">Pago</span>
-                <span class="lg pending">Aberto</span>
-                <span class="lg overdue">Atrasada</span>
-                <span class="lg empty">Vazio</span>
-                <span class="grid-legend-help">Toque na célula para abrir o histórico. Deslize para o lado para ver os meses.</span>
+                <button type="button" class="lg paid" data-grid-status="paid" aria-pressed="false" title="Mostrar só as contas pagas neste mês">Pago</button>
+                <button type="button" class="lg pending" data-grid-status="open" aria-pressed="false" title="Mostrar só as contas em aberto neste mês">Aberto</button>
+                <button type="button" class="lg overdue" data-grid-status="overdue" aria-pressed="false" title="Mostrar só as contas atrasadas neste mês">Atrasada</button>
+                <button type="button" class="lg empty" data-grid-status="empty" aria-pressed="false" title="Mostrar só as contas sem lançamento neste mês">Vazio</button>
+                <span class="grid-legend-help">Toque em um status para filtrar o mês selecionado. Toque de novo para limpar.</span>
             </div>
             <div id="grid-table"></div>
         </section>
@@ -2259,6 +2273,7 @@ const state = {
     viewMonth: null,      // 0-11
     activeTab: 'bills',
     gridSortMonth: null,  // null = alfabético; 0-11 = mês; 'total' = coluna Total
+    gridStatus: null,     // paid | open | overdue | empty | null
     gridRevealKey: null,  // ano já posicionado no mês selecionado
     summaryMode: 'planned', // planned = previstas+realizadas, realized = somente pagas/recebidas
     currentGroupKey: null, // identifica a "conta" aberta no modal
@@ -2773,6 +2788,13 @@ function setupEvents() {
             gridToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
     }
+    document.querySelectorAll('[data-grid-status]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const next = btn.dataset.gridStatus;
+            state.gridStatus = state.gridStatus === next ? null : next;
+            renderGrid();
+        });
+    });
 
     // Filtros por aba
     ['month', 'recurring', 'paid', 'grid'].forEach(tab => {
@@ -4135,6 +4157,22 @@ function cellStatus(txs) {
     return 'paid';
 }
 
+function monthBucket(txs) {
+    if (!txs || !txs.length) return 'empty';
+    const st = cellStatus(txs);
+    if (st === 'paid') return 'paid';
+    if (st === 'overdue') return 'overdue';
+    return 'open';
+}
+
+function syncGridStatusButtons() {
+    document.querySelectorAll('[data-grid-status]').forEach(btn => {
+        const on = state.gridStatus === btn.dataset.gridStatus;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
+
 function renderGrid() {
     const box = document.getElementById('grid-table');
     if (!box) return;
@@ -4155,6 +4193,7 @@ function renderGrid() {
     }
 
     const rows = [...groups.values()];
+    syncGridStatusButtons();
     if (rows.length === 0) {
         const msg = filterIsActive('grid')
             ? 'Nenhum lançamento com esse filtro.'
@@ -4163,9 +4202,7 @@ function renderGrid() {
         return;
     }
 
-    const monthExp = months.map(() => 0);
-    const monthInc = months.map(() => 0);
-    const prepared = rows.map(row => {
+    let prepared = rows.map(row => {
         const byMonth = months.map(() => []);
         for (const t of row.txs) {
             const { y, m } = txMonth(t);
@@ -4175,15 +4212,28 @@ function renderGrid() {
             if (!txs.length) return null;
             return txs.reduce((s, t) => s + Number(t.amount || 0), 0);
         });
-        byMonth.forEach((txs, m) => {
+        const total = monthTotals.reduce((s, v) => s + (v || 0), 0);
+        return { ...row, byMonth, monthTotals, total };
+    });
+    if (state.gridStatus) {
+        prepared = prepared.filter(row => monthBucket(row.byMonth[state.viewMonth]) === state.gridStatus);
+    }
+    if (prepared.length === 0) {
+        const names = { paid: 'pagas', open: 'em aberto', overdue: 'atrasadas', empty: 'sem lançamento' };
+        box.innerHTML = `<div class="empty empty-compact"><p>Nenhuma conta ${names[state.gridStatus] || ''} em ${escapeHtml(monthName(year, state.viewMonth))}.</p></div>`;
+        return;
+    }
+
+    const monthExp = months.map(() => 0);
+    const monthInc = months.map(() => 0);
+    prepared.forEach(row => {
+        row.byMonth.forEach((txs, m) => {
             for (const t of txs) {
                 const v = Number(t.amount || 0);
                 if (t.type === 'income') monthInc[m] += v;
                 else monthExp[m] += v;
             }
         });
-        const total = monthTotals.reduce((s, v) => s + (v || 0), 0);
-        return { ...row, byMonth, monthTotals, total };
     });
 
     const sortKey = state.gridSortMonth;
