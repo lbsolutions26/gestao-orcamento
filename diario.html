@@ -279,6 +279,20 @@
             cursor: pointer;
         }
         .bank-reconnect-btn { background: transparent; font-weight: 600; }
+        .bank-tx-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+            padding: 12px 16px;
+            background: white;
+            border-bottom: 1px solid var(--border);
+        }
+        .bank-tx-desc { font-weight: 650; font-size: 0.92rem; }
+        .bank-tx-date { color: var(--text-muted); font-size: 0.75rem; margin-top: 2px; }
+        .bank-tx-amt { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .bank-tx-amt.in { color: #065f46; }
+        .bank-tx-amt.out { color: #9f1239; }
         body.hide-top-panels .topbar { padding-bottom: 14px; }
 
         /* ===== Cashflow Timeline ===== */
@@ -2172,6 +2186,18 @@
 </div>
 
 <!-- Modal: novo lançamento -->
+<div id="bank-modal-overlay" class="modal-overlay">
+    <div class="modal" role="dialog" aria-modal="true">
+        <header class="modal-header">
+            <div class="modal-grab"></div>
+            <button id="bank-modal-close" class="modal-close" aria-label="Fechar">✕</button>
+            <div class="modal-title">Saldo Rodrigo</div>
+            <div class="modal-sub" id="bank-modal-sub">Últimas movimentações</div>
+        </header>
+        <div class="modal-body" id="bank-modal-body" style="max-height: 62vh; overflow-y: auto;"></div>
+    </div>
+</div>
+
 <div id="tx-modal-overlay" class="modal-overlay">
     <div class="modal">
         <div class="modal-header">
@@ -2846,7 +2872,7 @@ async function refreshBankBalance() {
             if (res.status === 404) localStorage.removeItem('pluggy_item_id');
             throw new Error(data.error || 'Não foi possível ler o saldo.');
         }
-        btn.textContent = 'Saldo banco ' + fmtMoney(data.total || 0);
+        btn.textContent = 'Saldo Rodrigo ' + fmtMoney(data.total || 0);
         btn.title = (data.accounts || []).map(a => a.name + ': ' + fmtMoney(a.balance)).join('\n');
         if (reconnect) reconnect.classList.remove('hidden');
     } catch (e) {
@@ -2892,6 +2918,52 @@ async function connectBank(force) {
     }
 }
 
+function bankDateLabel(iso) {
+    const parts = String(iso || '').slice(0, 10).split('-');
+    if (parts.length !== 3) return '';
+    return parts[2] + '/' + parts[1];
+}
+
+function closeBankStatement() {
+    document.getElementById('bank-modal-overlay').classList.remove('open');
+}
+
+async function openBankStatement() {
+    const overlay = document.getElementById('bank-modal-overlay');
+    const body = document.getElementById('bank-modal-body');
+    const sub = document.getElementById('bank-modal-sub');
+    const btn = document.getElementById('bank-balance-btn');
+    overlay.classList.add('open');
+    sub.textContent = btn && btn.textContent.startsWith('Saldo') ? btn.textContent.replace('Saldo Rodrigo ', '') : 'Últimas movimentações';
+    body.innerHTML = '<div class="empty empty-compact"><p>Carregando extrato…</p></div>';
+    try {
+        const headers = await bankAuthHeaders();
+        if (!headers) throw new Error('Faça login de novo.');
+        const itemId = localStorage.getItem('pluggy_item_id');
+        const res = await fetch('/api/pluggy-transactions?itemId=' + encodeURIComponent(itemId), { headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Não foi possível ler o extrato.');
+        const rows = data.transactions || [];
+        if (!rows.length) {
+            body.innerHTML = '<div class="empty empty-compact"><p>Nenhuma movimentação nos últimos 90 dias.</p></div>';
+            return;
+        }
+        body.innerHTML = rows.map(tx => {
+            const incoming = Number(tx.amount) >= 0;
+            const sign = incoming ? '+' : '−';
+            return `<div class="bank-tx-row">
+                <div>
+                    <div class="bank-tx-desc">${escapeHtml(tx.description)}</div>
+                    <div class="bank-tx-date">${escapeHtml(bankDateLabel(tx.date))}${tx.account ? ' · ' + escapeHtml(tx.account) : ''}</div>
+                </div>
+                <div class="bank-tx-amt ${incoming ? 'in' : 'out'}">${sign} ${fmtMoney(Math.abs(Number(tx.amount) || 0))}</div>
+            </div>`;
+        }).join('');
+    } catch (e) {
+        body.innerHTML = `<div class="empty empty-compact"><p>${escapeHtml(e.message || 'Erro ao ler o extrato.')}</p></div>`;
+    }
+}
+
 function setupEvents() {
     document.getElementById('logout-btn').addEventListener('click', async () => {
         await supabaseClient.auth.signOut();
@@ -2900,8 +2972,12 @@ function setupEvents() {
     document.getElementById('prev-month').addEventListener('click', () => shiftMonth(-1));
     document.getElementById('next-month').addEventListener('click', () => shiftMonth(1));
     document.getElementById('bank-balance-btn').addEventListener('click', () => {
-        if (localStorage.getItem('pluggy_item_id')) refreshBankBalance();
+        if (localStorage.getItem('pluggy_item_id')) openBankStatement();
         else connectBank();
+    });
+    document.getElementById('bank-modal-close').addEventListener('click', closeBankStatement);
+    document.getElementById('bank-modal-overlay').addEventListener('click', (event) => {
+        if (event.target.id === 'bank-modal-overlay') closeBankStatement();
     });
     document.getElementById('bank-reconnect-btn').addEventListener('click', () => connectBank(true));
 
