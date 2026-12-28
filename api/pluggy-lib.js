@@ -19,6 +19,17 @@ function extraItemIds() {
         .filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))];
 }
 
+function isExtraItem(itemId) {
+    const wanted = String(itemId || '').toLowerCase();
+    return extraItemIds().some(id => id.toLowerCase() === wanted);
+}
+
+function rowList(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.results)) return data.results;
+    return null;
+}
+
 const keyCache = new Map();
 const itemKey = new Map();
 
@@ -75,20 +86,36 @@ async function pluggyForItem(itemId, path, options = {}) {
         err.status = 500;
         throw err;
     }
+    if (isExtraItem(itemId) && sets.length < 2) {
+        const err = new Error('A segunda conta ainda não está configurada no servidor.');
+        err.status = 500;
+        throw err;
+    }
     const preferred = itemKey.get(itemId);
-    const ordered = preferred
-        ? [preferred, ...sets.filter(set => set.clientId !== preferred.clientId)]
+    const base = isExtraItem(itemId) && sets.length > 1
+        ? [sets[1], ...sets.filter(set => set !== sets[1])]
         : sets;
+    const ordered = preferred
+        ? [preferred, ...base.filter(set => set.clientId !== preferred.clientId)]
+        : base;
     let lastError = null;
-    for (const creds of ordered) {
+    let lastEmpty = null;
+    for (let index = 0; index < ordered.length; index++) {
+        const creds = ordered[index];
         try {
             const data = await callWithKey(await apiKeyFor(creds), path, options);
+            const rows = rowList(data);
+            if (rows && rows.length === 0 && index < ordered.length - 1) {
+                lastEmpty = data;
+                continue;
+            }
             itemKey.set(itemId, creds);
             return data;
         } catch (e) {
             lastError = e;
         }
     }
+    if (lastEmpty) return lastEmpty;
     throw lastError || new Error('Não foi possível ler essa conexão.');
 }
 
@@ -108,4 +135,8 @@ async function requireUser(req) {
     return data.user;
 }
 
-module.exports = { pluggy, pluggyForItem, extraItemIds, requireUser };
+function pluggySetup() {
+    return { keys: credentialSets().length, extra: extraItemIds().length };
+}
+
+module.exports = { pluggy, pluggyForItem, extraItemIds, pluggySetup, requireUser };

@@ -1,4 +1,4 @@
-const { pluggy, extraItemIds, requireUser } = require('./pluggy-lib');
+const { pluggy, extraItemIds, pluggySetup, requireUser } = require('./pluggy-lib');
 const { createClient } = require('@supabase/supabase-js');
 
 function admin() {
@@ -45,6 +45,9 @@ async function listedItems(userId) {
 }
 
 module.exports = async function handler(req, res) {
+    if (req.method === 'GET' && req.query && String(req.query.check || '') === '1') {
+        return res.status(200).json(pluggySetup());
+    }
     try {
         const user = await requireUser(req);
         if (!user) return res.status(401).json({ error: 'Faça login de novo.' });

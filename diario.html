@@ -3097,10 +3097,8 @@ async function refreshBankBalance(forceUpdate) {
             const res = await fetch(url, { headers });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                if (res.status !== 404) {
-                    failure = data.error || 'Não foi possível ler o saldo.';
-                    kept.push(itemId);
-                }
+                failure = data.error || 'Não foi possível ler o saldo.';
+                if (res.status !== 404) kept.push(itemId);
                 continue;
             }
             kept.push(itemId);
