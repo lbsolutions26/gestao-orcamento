@@ -135,8 +135,4 @@ async function requireUser(req) {
     return data.user;
 }
 
-function pluggySetup() {
-    return { keys: credentialSets().length, extra: extraItemIds().length };
-}
-
-module.exports = { pluggy, pluggyForItem, extraItemIds, pluggySetup, requireUser };
+module.exports = { pluggy, pluggyForItem, extraItemIds, requireUser };
