@@ -113,6 +113,10 @@ async function pluggyForItem(itemId, path, options = {}) {
             return data;
         } catch (e) {
             lastError = e;
+            if (e.status === 409) {
+                itemKey.set(itemId, creds);
+                throw e;
+            }
         }
     }
     if (lastEmpty) return lastEmpty;

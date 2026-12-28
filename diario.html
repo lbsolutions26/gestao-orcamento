@@ -309,6 +309,15 @@
             color: #9b9ba3;
             font-weight: 700;
         }
+        .bank-card-sync {
+            display: block;
+            margin-top: 2px;
+            font-size: 0.62rem;
+            letter-spacing: 0;
+            text-transform: none;
+            color: #8d8d96;
+            font-weight: 500;
+        }
         .bank-card-total {
             font-size: 0.95rem;
             font-weight: 700;
@@ -3014,6 +3023,7 @@ function bankAccountLabel(account) {
 }
 
 let bankInvestments = [];
+let bankSyncedAt = '';
 
 function bankGroups(accounts) {
     const groups = [];
@@ -3042,6 +3052,7 @@ function renderBankButtons(accounts) {
     if (!row) return;
     if (!accounts.length) {
         bankInvestments = [];
+        bankSyncedAt = '';
         row.innerHTML = '<button type="button" class="bank-balance-btn" data-bank-add>Conectar banco</button>';
         return;
     }
@@ -3064,7 +3075,7 @@ function renderBankButtons(accounts) {
 
     row.innerHTML = `<section class="bank-card">
         <div class="bank-card-head">
-            <span class="bank-card-kicker">Contas</span>
+            <span class="bank-card-kicker">Contas${bankSyncedAt ? `<span class="bank-card-sync">${escapeHtml(bankSyncedAt)}</span>` : ''}</span>
             <span class="bank-card-total${bankTotal < 0 ? ' neg' : ''}">${fmtMoney(bankTotal)}</span>
         </div>
         ${accountRows}
@@ -3074,6 +3085,24 @@ function renderBankButtons(accounts) {
             <button type="button" class="bank-reconnect-btn" data-bank-refresh>Atualizar</button>
         </div>
     </section>`;
+}
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function bankSyncLabel(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return 'Lido às ' + date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+async function fetchItemBalance(itemId, headers, mode) {
+    const flag = mode === 'refresh' ? '&refresh=1' : (mode === 'poll' ? '&poll=1' : '');
+    const url = '/api/pluggy-balance?itemId=' + encodeURIComponent(itemId) + flag;
+    const res = await fetch(url, { headers });
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
 }
 
 async function refreshBankBalance(forceUpdate) {
@@ -3092,27 +3121,44 @@ async function refreshBankBalance(forceUpdate) {
         const accounts = [];
         const investments = [];
         let failure = '';
-        for (const itemId of itemIds) {
-            const url = '/api/pluggy-balance?itemId=' + encodeURIComponent(itemId) + (forceUpdate ? '&refresh=1' : '');
-            const res = await fetch(url, { headers });
-            const data = await res.json().catch(() => ({}));
+        let oldestSync = '';
+        const loadedItems = await Promise.all(itemIds.map(async (itemId) => {
+            let mode = forceUpdate ? 'refresh' : '';
+            let loaded = null;
+            for (let attempt = 0; attempt < 8; attempt++) {
+                loaded = await fetchItemBalance(itemId, headers, mode);
+                if (!loaded.res.ok || !loaded.data.updating) break;
+                mode = 'poll';
+                await sleep(2000);
+            }
+            return { itemId, res: loaded.res, data: loaded.data };
+        }));
+        loadedItems.forEach(({ itemId, res, data }) => {
             if (!res.ok) {
                 failure = data.error || 'Não foi possível ler o saldo.';
                 if (res.status !== 404) kept.push(itemId);
-                continue;
+                return;
             }
             kept.push(itemId);
             (data.accounts || []).forEach(account => accounts.push({ ...account, itemId }));
             (data.investments || []).forEach(item => investments.push(item));
-        }
+            if (data.refreshError) failure = data.refreshError;
+            if (data.syncedAt && (!oldestSync || data.syncedAt < oldestSync)) oldestSync = data.syncedAt;
+            if (data.updating) failure = failure || 'O banco ainda está sincronizando. O valor é o último que ele enviou.';
+        });
         bankInvestments = investments;
+        bankSyncedAt = bankSyncLabel(oldestSync);
         saveBankItems(kept);
         if (kept.length) publishBankItems(kept);
         renderBankButtons(accounts);
         if (failure) showToast(failure, 'error');
     } catch (e) {
-        renderBankButtons([]);
         showToast(e.message || 'Erro ao ler o saldo', 'error');
+        if (forceUpdate) {
+            refreshBankBalance(false);
+            return;
+        }
+        renderBankButtons([]);
     }
 }
 
