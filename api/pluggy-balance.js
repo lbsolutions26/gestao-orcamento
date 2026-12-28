@@ -1,4 +1,4 @@
-const { pluggy, requireUser } = require('./pluggy-lib');
+const { pluggyForItem, requireUser } = require('./pluggy-lib');
 
 function accountDisplay(identity, owner) {
     const fallback = String(owner || '').trim();
@@ -27,11 +27,11 @@ module.exports = async function handler(req, res) {
     try {
         const user = await requireUser(req);
         if (!user) return res.status(401).json({ error: 'Faça login de novo.' });
-        const data = await pluggy('/accounts?itemId=' + encodeURIComponent(itemId));
+        const data = await pluggyForItem(itemId, '/accounts?itemId=' + encodeURIComponent(itemId));
         const list = Array.isArray(data) ? data : (data.results || []);
         const [identity, investmentData] = await Promise.all([
-            pluggy('/identity?itemId=' + encodeURIComponent(itemId)).catch(() => null),
-            pluggy('/investments?itemId=' + encodeURIComponent(itemId)).catch(() => null)
+            pluggyForItem(itemId, '/identity?itemId=' + encodeURIComponent(itemId)).catch(() => null),
+            pluggyForItem(itemId, '/investments?itemId=' + encodeURIComponent(itemId)).catch(() => null)
         ]);
         const accounts = list.map(a => {
             const named = accountDisplay(identity, a.owner || '');

@@ -1,4 +1,4 @@
-const { pluggy, requireUser } = require('./pluggy-lib');
+const { pluggy, extraItemIds, requireUser } = require('./pluggy-lib');
 const { createClient } = require('@supabase/supabase-js');
 
 function admin() {
@@ -63,7 +63,7 @@ module.exports = async function handler(req, res) {
 
         const stored = await readStored(user.id).catch(() => []);
         const listed = await listedItems(user.id).catch(() => []);
-        const merged = cleanIds([...stored, ...listed]);
+        const merged = cleanIds([...stored, ...listed, ...extraItemIds()]);
         if (merged.join() !== stored.join()) {
             await writeStored(user.id, merged).catch(() => {});
         }
