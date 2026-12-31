@@ -1426,6 +1426,20 @@
         .grid-day-totals .matrix-net-pos { color: #065f46; }
         .grid-days-month-totals .matrix-net-neg,
         .grid-day-totals .matrix-net-neg { color: #9f1239; }
+        .grid-days-proj {
+            margin-top: 3px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            line-height: 1.35;
+            color: var(--text);
+        }
+        .grid-day-flag {
+            margin-left: auto;
+            font-size: 0.68rem;
+            font-weight: 800;
+            color: #92400e;
+        }
+        .grid-day.is-proj-neg .grid-day-flag { color: #9f1239; }
         .grid-days-note {
             margin: 0 12px 8px;
             font-size: 0.8rem;
@@ -2266,7 +2280,7 @@
                 <button type="button" class="lg empty" data-grid-status="empty" aria-pressed="false" title="Mostrar só as contas sem lançamento neste mês">Vazio</button>
                 <span class="grid-legend-help">Toque em um status para filtrar o mês selecionado. Toque de novo para limpar.</span>
             </div>
-            <button type="button" class="grid-days-open" id="grid-days-open" title="Abrir o mês selecionado no topo, dia a dia">Ver mês em dias</button>
+            <button type="button" class="grid-days-open" id="grid-days-open" title="Abrir o mês selecionado dia a dia, com o saldo projetado">Ver mês em dias</button>
             <div id="grid-table"></div>
         </section>
     </main>
@@ -5174,7 +5188,12 @@ function renderGridDays(box) {
     const today = todayISO();
     let monthInc = 0;
     let monthExp = 0;
-    const daysHtml = [];
+    let projected = 0;
+    let negDay = null;
+    let negVal = 0;
+    let tightDay = null;
+    let tightVal = 0;
+    const dayModels = [];
     for (let day = 1; day <= lastDay; day++) {
         const list = byDay.get(day) || [];
         let inc = 0;
@@ -5186,31 +5205,62 @@ function renderGridDays(box) {
         }
         monthInc += inc;
         monthExp += exp;
-        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const weekday = new Date(year, month, day)
+        const net = inc - exp;
+        // Mesma conta da linha Saldo (recebimentos − a pagar), acumulada pelo vencimento.
+        projected += net;
+        if (list.length) {
+            if (negDay === null && projected < 0) {
+                negDay = day;
+                negVal = projected;
+            }
+            if (tightDay === null || projected < tightVal) {
+                tightDay = day;
+                tightVal = projected;
+            }
+        }
+        dayModels.push({ day, list, inc, exp, net, projected });
+    }
+    const daysHtml = dayModels.map(model => {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(model.day).padStart(2, '0')}`;
+        const weekday = new Date(year, month, model.day)
             .toLocaleDateString('pt-BR', { weekday: 'short' })
             .replace('.', '');
-        const net = inc - exp;
-        const netCls = net < 0 ? 'matrix-net-neg' : (net > 0 ? 'matrix-net-pos' : '');
-        const items = list.length
-            ? list.map(gridDayItemHTML).join('')
+        const netCls = model.net < 0 ? 'matrix-net-neg' : (model.net > 0 ? 'matrix-net-pos' : '');
+        const projCls = model.projected < 0 ? 'matrix-net-neg' : (model.projected > 0 ? 'matrix-net-pos' : '');
+        const tight = model.day === tightDay;
+        const items = model.list.length
+            ? model.list.map(gridDayItemHTML).join('')
             : '<div class="grid-day-empty">Sem lançamentos</div>';
-        daysHtml.push(`<section class="grid-day${list.length ? '' : ' is-empty'}${iso === today ? ' is-today' : ''}" data-day="${day}">
+        const flag = tight ? '<span class="grid-day-flag">mais apertado</span>' : '';
+        return `<section class="grid-day${model.list.length ? '' : ' is-empty'}${iso === today ? ' is-today' : ''}${model.projected < 0 ? ' is-proj-neg' : ''}${tight ? ' is-proj-tight' : ''}" data-day="${model.day}">
             <div class="grid-day-head">
-                <span class="grid-day-num">${day}</span>
+                <span class="grid-day-num">${model.day}</span>
                 <span class="grid-day-name">${escapeHtml(weekday)}</span>
+                ${flag}
             </div>
             <div class="grid-day-items">${items}</div>
             <div class="grid-day-totals">
-                <span>Receitas ${fmtMoney(inc)}</span>
-                <span>Despesas ${fmtMoney(exp)}</span>
-                <span class="${netCls}" title="${escapeAttr(`Recebimentos ${fmtMoney(inc)} − a pagar ${fmtMoney(exp)}`)}">Saldo ${fmtMoney(net)}</span>
+                <span>Receitas ${fmtMoney(model.inc)}</span>
+                <span>Despesas ${fmtMoney(model.exp)}</span>
+                <span class="${netCls}" title="${escapeAttr(`Recebimentos ${fmtMoney(model.inc)} − a pagar ${fmtMoney(model.exp)}`)}">Saldo ${fmtMoney(model.net)}</span>
+                <span class="${projCls}" title="${escapeAttr('Saldo do mês acumulado até este dia, pela data de vencimento')}">Projetado ${fmtMoney(model.projected)}</span>
             </div>
-        </section>`);
-    }
+        </section>`;
+    });
 
     const monthNet = monthInc - monthExp;
     const monthCls = monthNet < 0 ? 'matrix-net-neg' : (monthNet > 0 ? 'matrix-net-pos' : '');
+    let projNote = '';
+    if (tightDay !== null) {
+        const tightTxt = `Mais apertado no dia ${tightDay}: ${fmtMoney(tightVal)}.`;
+        if (negDay !== null) {
+            projNote = negDay === tightDay
+                ? `O saldo projetado fica negativo no dia ${negDay} (${fmtMoney(tightVal)}), o ponto mais apertado do mês.`
+                : `O saldo projetado fica negativo no dia ${negDay} (${fmtMoney(negVal)}). ${tightTxt}`;
+        } else {
+            projNote = `O saldo projetado não fica negativo neste mês. ${tightTxt}`;
+        }
+    }
     const note = txs.length === 0
         ? `<p class="grid-days-note">${filterIsActive('grid') || state.gridStatus ? 'Nenhum lançamento neste mês com o filtro atual.' : 'Nenhum lançamento neste mês.'}</p>`
         : '';
@@ -5230,6 +5280,7 @@ function renderGridDays(box) {
                     <span>Despesas ${fmtMoney(monthExp)}</span>
                     <span class="${monthCls}">Saldo ${fmtMoney(monthNet)}</span>
                 </div>
+                ${projNote ? `<div class="grid-days-proj">${escapeHtml(projNote)}</div>` : ''}
             </div>
         </div>
         ${note}
