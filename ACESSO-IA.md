@@ -63,3 +63,68 @@ node ferramentas/orcamento-cli.mjs excluir 12345
 `saldos` mostra a quantidade de lançamentos da família, o saldo dos pagos até hoje (mesma ideia do Saldo Banco) e, no mês, o saldo de cada conta (receitas menos despesas), como a linha Saldo da Grade.
 
 `excluir` apaga o lançamento pelo id. Use só em teste ou quando a família pedir. A RLS impede apagar lançamento de outra família.
+
+## Endpoint interno
+
+A CLI precisa do PC ligado, porque a senha do usuário de automação não cabe no cofre de conexões das IAs (ele só guarda chave de API). O endpoint abaixo roda na Vercel e não depende desta máquina.
+
+- URL: `https://gestao-orcamento-sigma.vercel.app/api/ia`
+- Método: `POST` com `Content-Type: application/json`. `GET` serve só para `listar` e `saldos`.
+- Cabeçalho: `x-api-key`. A chave vai só nesse cabeçalho, nunca na URL.
+- Chaves: `IA_KEY_CLAUDE` (Muse) e `IA_KEY_MUSA` (Musa), nas variáveis de produção da Vercel. São duas chaves distintas para revogar uma sem mexer na outra. Os valores não ficam no repositório. Trocar uma chave exige gravar de novo a variável e fazer um novo deploy de produção.
+
+Sem chave, ou com chave errada, a resposta é HTTP 401 e o banco não é consultado.
+
+A função lê `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`, que já estão na Vercel. Essa chave ignora o RLS. O código compensa isso: toda leitura e toda escrita de `transactions` filtra `family_id = adff22a2-f99f-404e-98a2-fafe90e4238a` (Bassani Lara). `user_id` e `added_by` são sempre `64d81c35-6a31-41f5-aedc-5759aac563b1` (`automacao.claude@gestao.local`). Um corpo ou query com outro `family_id`, `user_id` ou `added_by` responde HTTP 403 e não chega ao banco. `pagar` e `excluir` também filtram pela família, então o id de outra família não é alterado.
+
+As operações têm a mesma regra da CLI.
+
+`listar` — mês no formato `AAAA-MM`. Entra o lançamento cujo vencimento cai no mês. Se o vencimento está vazio, entra pela data do lançamento. Teto de 2000 linhas, como a CLI.
+
+```json
+{ "op": "listar", "mes": "2027-01" }
+```
+
+`adicionar` — os mesmos campos da CLI. `status` aceita `pending` ou `paid`. Sem `status`, fica `pending`. Sem `vencimento`, usa `data`. `valor` aceita `10.50` ou `10,50` e precisa ser maior que zero. Gravado com `affects_balance = true` e `is_bill_payment = false`.
+
+```json
+{
+  "op": "adicionar",
+  "tipo": "expense",
+  "descricao": "Internet",
+  "fornecedor": "Acenet",
+  "valor": 99.90,
+  "categoria": "Moradia",
+  "data": "2026-12-05",
+  "vencimento": "2026-12-10",
+  "pagamento": "Pix",
+  "status": "pending"
+}
+```
+
+`pagar` — marca `status = paid` e preenche `payment_date` com a data de hoje em UTC.
+
+```json
+{ "op": "pagar", "id": 12345 }
+```
+
+`excluir` — apaga o lançamento pelo id. Use só em teste ou quando a família pedir.
+
+```json
+{ "op": "excluir", "id": 12345 }
+```
+
+`saldos` — mês opcional. Sem mês, usa o mês UTC de hoje. Devolve a quantidade de lançamentos da família, o saldo dos pagos até hoje (mesma conta do Saldo Banco) e, no mês, receitas, despesas e o saldo de cada conta (receitas menos despesas), como a linha Saldo da Grade.
+
+```json
+{ "op": "saldos", "mes": "2026-12" }
+```
+
+Exemplo no PowerShell, com a chave só na sessão:
+
+```powershell
+$headers = @{ "x-api-key" = $env:IA_KEY_CLAUDE }
+Invoke-RestMethod -Method POST -Uri "https://gestao-orcamento-sigma.vercel.app/api/ia" -Headers $headers -ContentType "application/json" -Body '{"op":"listar","mes":"2027-01"}'
+```
+
+Resposta de sucesso: HTTP 200 e `ok: true`, com `ator` igual a `claude` ou `musa`. Erro de parâmetro: HTTP 400. Lançamento de outra família ou id inexistente em `pagar` e `excluir`: HTTP 404. Método diferente de GET ou POST: HTTP 405.
