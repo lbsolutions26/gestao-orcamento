@@ -62,14 +62,18 @@ module.exports = async function handler(req, res) {
 
   for (const user of users) {
     try {
-      // Verificar se o usuário pertence a uma família
-      const { data: familyMember } = await supabase
+      // Mesma escolha do app: se a pessoa está em mais de uma família, usa a de membro.
+      const { data: memberships, error: memberError } = await supabase
         .from('family_members')
-        .select('family_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      const familyId = familyMember?.family_id;
+        .select('family_id, role')
+        .eq('user_id', user.id);
+      if (memberError) {
+        console.error(`Erro ao buscar família de ${user.email}:`, memberError);
+        results.push({ user: user.email, ok: false, error: memberError.message });
+        continue;
+      }
+      const asMember = (memberships || []).find(row => row.role === 'member');
+      const familyId = (asMember || (memberships || [])[0])?.family_id;
 
       // Query 1: TODAS as transações (para saldo total)
       const queryTodas = familyId
@@ -140,11 +144,15 @@ module.exports = async function handler(req, res) {
 
       const vencidas = pendentes.filter(t => (t.due_date || t.date) < today);
       const vencem_hoje = pendentes.filter(t => (t.due_date || t.date) === today);
+      const amanhaDate = new Date(today + 'T00:00:00Z');
+      amanhaDate.setUTCDate(amanhaDate.getUTCDate() + 1);
+      const amanha = amanhaDate.toISOString().split('T')[0];
+      const vencem_amanha = todasPendentes.filter(t => (t.due_date || t.date) === amanha);
 
-      // Próximas (vencem nos próximos 7 dias, excluindo hoje e vencidas)
+      // Próximas (vencem nos próximos 7 dias, sem hoje, sem amanhã e sem vencidas)
       const proximas = todasPendentes.filter(t => {
         const dataRef = t.due_date || t.date;
-        return dataRef && dataRef > today && dataRef <= seteDate;
+        return dataRef && dataRef > amanha && dataRef <= seteDate;
       });
 
       const totalPendente = pendentes.reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
@@ -179,6 +187,15 @@ module.exports = async function handler(req, res) {
         mensagem += '\n';
       }
 
+      // Vencem amanhã
+      if (vencem_amanha.length > 0) {
+        mensagem += `📅 *Vencem amanhã:*\n`;
+        vencem_amanha.forEach(t => {
+          mensagem += `• ${t.description || 'Sem descrição'}: *R$ ${parseFloat(t.amount).toFixed(2)}*\n`;
+        });
+        mensagem += '\n';
+      }
+
       // Em atraso
       if (vencidas.length > 0) {
         mensagem += `⚠️ *Em atraso:*\n`;
@@ -201,7 +218,7 @@ module.exports = async function handler(req, res) {
 
       if (pendentes.length > 0) {
         mensagem += `💰 *Total pendente/atrasado: R$ ${totalPendente.toFixed(2)}*\n\n`;
-      } else if (proximas.length === 0) {
+      } else if (proximas.length === 0 && vencem_amanha.length === 0) {
         mensagem += `✅ *Nenhuma pendência para hoje!*\n\n`;
       }
 
@@ -227,9 +244,10 @@ module.exports = async function handler(req, res) {
         user: user.email,
         ok: telegramData.ok,
         pendentes: pendentes.length,
+        vencemAmanha: vencem_amanha.length,
         proximas: proximas.length,
         totalPendente: totalPendente.toFixed(2),
-        saldo: saldo.toFixed(2),
+        saldo: saldoAtual.toFixed(2),
         telegram_error: telegramData.ok ? undefined : telegramData
       });
 
