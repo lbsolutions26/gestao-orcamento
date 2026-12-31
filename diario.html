@@ -1336,6 +1336,62 @@
         .matrix-cell:hover { filter: brightness(0.97); }
         .matrix-cell.no-open { cursor: default; }
         .matrix-cell.no-open:hover { filter: none; }
+        .matrix-cell.no-open.has-pop { cursor: pointer; }
+        .matrix-cell.no-open.has-pop:hover { filter: brightness(0.97); }
+        .matrix-pay {
+            display: block;
+            width: 100%;
+            margin-top: 4px;
+            border: 1px solid currentColor;
+            background: transparent;
+            color: inherit;
+            border-radius: 8px;
+            padding: 4px 6px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            line-height: 1.2;
+            cursor: pointer;
+        }
+        .grid-popover {
+            position: fixed;
+            z-index: 80;
+            width: min(320px, calc(100vw - 16px));
+            max-height: min(70vh, 420px);
+            overflow: auto;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            padding: 4px;
+        }
+        .grid-popover-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 8px;
+        }
+        .grid-popover-row + .grid-popover-row { border-top: 1px solid var(--border); }
+        .grid-popover-main strong {
+            display: block;
+            font-size: 0.85rem;
+        }
+        .grid-popover-main span {
+            display: block;
+            margin-top: 2px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .grid-popover-actions { display: flex; gap: 6px; align-items: center; }
+        .grid-popover-open {
+            border: 1px solid var(--border);
+            background: white;
+            color: var(--text);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
         .matrix-cell.empty {
             background: #fafafa;
             cursor: default;
@@ -1484,15 +1540,29 @@
             width: 100%;
             min-width: 0;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             text-align: left;
             font: inherit;
             border: 0;
             border-radius: 10px;
             padding: 8px 10px;
             margin: 0 0 6px;
+        }
+        .grid-day-hit {
+            display: flex;
+            flex: 1;
+            min-width: 0;
+            align-items: center;
+            gap: 10px;
+            text-align: left;
+            font: inherit;
+            color: inherit;
+            background: none;
+            border: 0;
+            padding: 0;
             cursor: pointer;
         }
+        .grid-day-item .pay-btn { flex-shrink: 0; }
         .grid-day-item:hover { filter: brightness(0.97); }
         .grid-day-item.paid { background: #ecfdf5; color: #065f46; }
         .grid-day-item.pending { background: #fffbeb; color: #92400e; }
@@ -4910,17 +4980,162 @@ function gridDayItemHTML(t) {
     const supplier = (desc && sup)
         ? `<span class="grid-day-supplier">${escapeHtml(sup)}</span>`
         : '';
-    return `<button type="button" class="grid-day-item ${status}" data-open="${Number(t.id)}">
-        <span class="grid-day-main">
-            <span class="grid-day-desc">${escapeHtml(title)}</span>
-            ${supplier}
-        </span>
-        <span class="grid-day-side">
-            <span class="matrix-amt">${fmtMoney(Number(t.amount || 0))}</span>
-            <span class="matrix-status">${label}</span>
-        </span>
-    </button>`;
+    const pay = isPaid(t)
+        ? `<button type="button" class="pay-btn unpay" data-toggle="${Number(t.id)}">Desfazer</button>`
+        : `<button type="button" class="pay-btn" data-toggle="${Number(t.id)}">Marcar pago</button>`;
+    return `<div class="grid-day-item ${status}">
+        <button type="button" class="grid-day-hit" data-open="${Number(t.id)}">
+            <span class="grid-day-main">
+                <span class="grid-day-desc">${escapeHtml(title)}</span>
+                ${supplier}
+            </span>
+            <span class="grid-day-side">
+                <span class="matrix-amt">${fmtMoney(Number(t.amount || 0))}</span>
+                <span class="matrix-status">${label}</span>
+            </span>
+        </button>
+        ${pay}
+    </div>`;
 }
+
+function gridPayButtonHTML(t) {
+    return isPaid(t)
+        ? `<button type="button" class="pay-btn unpay" data-toggle="${Number(t.id)}">Desfazer</button>`
+        : `<button type="button" class="pay-btn" data-toggle="${Number(t.id)}">Marcar pago</button>`;
+}
+
+function gridPopoverRowHTML(t) {
+    const desc = (t.description || '').trim();
+    const sup = (t.supplier || '').trim();
+    const title = desc || sup || 'Sem nome';
+    const extra = (desc && sup) ? sup : (t.category || '');
+    const when = fmtDate(t.due_date || t.date);
+    const st = dueStatus(t);
+    const stLabel = st === 'paid' ? 'Pago' : (st === 'overdue' ? 'Atrasado' : (st === 'today' ? 'Hoje' : 'Em aberto'));
+    const meta = [extra, fmtMoney(Number(t.amount || 0)), when, stLabel].filter(Boolean).join(' · ');
+    return `<div class="grid-popover-row">
+        <div class="grid-popover-main">
+            <strong>${escapeHtml(title)}</strong>
+            <span>${escapeHtml(meta)}</span>
+        </div>
+        <div class="grid-popover-actions">
+            ${gridPayButtonHTML(t)}
+            <button type="button" class="grid-popover-open" data-open="${Number(t.id)}">Abrir</button>
+        </div>
+    </div>`;
+}
+
+let gridPopoverOutside = null;
+let gridPopoverKey = null;
+
+function closeGridPopover() {
+    const pop = document.getElementById('grid-popover');
+    if (pop) pop.remove();
+    if (gridPopoverOutside) {
+        document.removeEventListener('pointerdown', gridPopoverOutside, true);
+        gridPopoverOutside = null;
+    }
+    if (gridPopoverKey) {
+        document.removeEventListener('keydown', gridPopoverKey);
+        gridPopoverKey = null;
+    }
+}
+
+function bindGridPopover(pop) {
+    pop.querySelectorAll('[data-toggle]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            togglePaid(Number(btn.dataset.toggle));
+        });
+    });
+    pop.querySelectorAll('[data-open]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = Number(btn.dataset.open);
+            closeGridPopover();
+            openDetail(id);
+        });
+    });
+}
+
+function refreshGridPopover() {
+    const pop = document.getElementById('grid-popover');
+    if (!pop) return;
+    const ids = String(pop.dataset.ids || '').split(',').map(Number).filter(n => Number.isFinite(n));
+    const txs = ids.map(id => state.allTx.find(t => t.id === id)).filter(Boolean);
+    if (!txs.length) {
+        closeGridPopover();
+        return;
+    }
+    pop.innerHTML = txs.map(gridPopoverRowHTML).join('');
+    bindGridPopover(pop);
+}
+
+function openGridPopover(anchor, txs) {
+    closeGridPopover();
+    const list = (txs || []).filter(Boolean);
+    if (!list.length || !anchor) return;
+    const pop = document.createElement('div');
+    pop.id = 'grid-popover';
+    pop.className = 'grid-popover';
+    pop.dataset.ids = list.map(t => t.id).join(',');
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Baixa do lançamento');
+    document.body.appendChild(pop);
+    refreshGridPopover();
+    const rect = anchor.getBoundingClientRect();
+    const margin = 8;
+    let left = rect.left;
+    let top = rect.bottom + 6;
+    const width = pop.offsetWidth;
+    const height = pop.offsetHeight;
+    if (left + width > window.innerWidth - margin) left = window.innerWidth - width - margin;
+    if (left < margin) left = margin;
+    if (top + height > window.innerHeight - margin) top = Math.max(margin, rect.top - height - 6);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    gridPopoverOutside = (e) => {
+        if (pop.contains(e.target)) return;
+        if (e.target.closest && e.target.closest('[data-grid-pop]')) return;
+        closeGridPopover();
+    };
+    gridPopoverKey = (e) => {
+        if (e.key === 'Escape') closeGridPopover();
+    };
+    setTimeout(() => {
+        if (!document.body.contains(pop)) return;
+        document.addEventListener('pointerdown', gridPopoverOutside, true);
+        document.addEventListener('keydown', gridPopoverKey);
+    }, 0);
+}
+
+function bindGridInteractions(box) {
+    box.querySelectorAll('[data-open]').forEach(el => {
+        el.addEventListener('click', () => openDetail(Number(el.dataset.open)));
+    });
+    box.querySelectorAll('[data-grid-pop]').forEach(el => {
+        el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            const ids = String(el.dataset.gridPop || '').split(',').map(Number).filter(n => Number.isFinite(n));
+            const list = ids.map(id => state.allTx.find(t => t.id === id)).filter(Boolean);
+            openGridPopover(el, list);
+        });
+    });
+    box.querySelectorAll('[data-toggle]').forEach(el => {
+        el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            togglePaid(Number(el.dataset.toggle));
+        });
+    });
+}
+
+document.addEventListener('scroll', (e) => {
+    const pop = document.getElementById('grid-popover');
+    if (!pop) return;
+    if (e.target === pop || pop.contains(e.target)) return;
+    closeGridPopover();
+}, true);
 
 function syncGridStatusButtons() {
     document.querySelectorAll('[data-grid-status]').forEach(btn => {
@@ -5067,10 +5282,13 @@ function renderGrid() {
                 ? txs.map(t => `${fmtMoney(t.amount)} · ${isPaid(t) ? 'pago' : 'em aberto'}`).join(' | ')
                 : listed.slice(0, 8).map(a => `${a.label}: ${fmtMoney(a.amount)}`).join(' | ')
                     + (listed.length > 8 ? ` | e mais ${listed.length - 8}` : '');
+            const ids = txs.map(t => Number(t.id)).filter(n => Number.isFinite(n)).join(',');
             const openAttr = oneAccount ? ` data-open="${listed[0].id}"` : '';
-            return `<td class="matrix-cell ${status}${current}${oneAccount ? '' : ' no-open'}"${openAttr} title="${escapeAttr(tip)}">
+            const cellPop = oneAccount ? '' : ` data-grid-pop="${ids}"`;
+            return `<td class="matrix-cell ${status}${current}${oneAccount ? '' : ' no-open has-pop'}"${openAttr}${cellPop} title="${escapeAttr(tip)}">
                 <div class="matrix-amt">${fmtMoney(exp + inc)}${multi}</div>
                 <div class="matrix-status">${statusLabel}</div>
+                <button type="button" class="matrix-pay" data-grid-pop="${ids}">Baixar</button>
             </td>`;
         }).join('');
         const rowSum = columnSumLabel([
@@ -5137,9 +5355,7 @@ function renderGrid() {
         gridToggle.classList.toggle('has-active', active);
         gridToggle.textContent = active ? 'Filtros ativos' : 'Filtros';
     }
-    box.querySelectorAll('[data-open]').forEach(el => {
-        el.addEventListener('click', () => openDetail(Number(el.dataset.open)));
-    });
+    bindGridInteractions(box);
     box.querySelectorAll('[data-sort-month]').forEach(btn => {
         btn.addEventListener('click', () => {
             const raw = btn.dataset.sortMonth;
@@ -5300,9 +5516,7 @@ function renderGridDays(box) {
         nextScroller.scrollTop = scrollTop;
     }
 
-    box.querySelectorAll('[data-open]').forEach(el => {
-        el.addEventListener('click', () => openDetail(Number(el.dataset.open)));
-    });
+    bindGridInteractions(box);
     const back = box.querySelector('[data-grid-days-back]');
     if (back) {
         back.addEventListener('click', () => {
@@ -5530,12 +5744,14 @@ async function togglePaid(id) {
     t.payment_date = update.payment_date;
     render();
     if (state.currentGroupKey) renderModalHistory();
+    refreshGridPopover();
 
     const { error } = await supabaseClient.from('transactions').update(update).eq('id', id);
     if (error) {
         t.status = prev.status;
         t.payment_date = prev.payment_date;
         render();
+        refreshGridPopover();
         showToast('Erro ao atualizar', 'error');
         console.error(error);
     } else {
