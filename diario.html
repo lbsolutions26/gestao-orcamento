@@ -1588,7 +1588,10 @@
         }
 
         @media (max-width: 720px) {
-            .tab { font-size: 0.8rem; padding: 12px 4px; }
+            .icon-btn, .month-switcher button { width: 44px; height: 44px; }
+            .tab { min-height: 44px; font-size: 0.85rem; padding: 12px 6px; }
+            .bank-line { min-height: 44px; padding: 10px 0; }
+            .bank-line-name, .bank-line-amt { font-size: 0.85rem; }
             .grid-filter-toggle {
                 display: flex;
                 align-items: center;
@@ -1599,8 +1602,9 @@
                 background: white;
                 color: var(--text);
                 border-radius: 10px;
-                padding: 8px 12px;
-                font-size: 0.82rem;
+                min-height: 44px;
+                padding: 10px 12px;
+                font-size: 0.9rem;
                 font-weight: 700;
                 cursor: pointer;
             }
@@ -1612,43 +1616,65 @@
                 gap: 8px;
                 padding: 8px 12px;
                 overflow-x: auto;
+                font-size: 0.78rem;
             }
             .grid-legend-help { display: none; }
             .grid-scroll {
                 max-height: calc(100dvh - 310px - env(safe-area-inset-bottom));
-                margin: 0 8px;
+                margin: 0 8px 12px;
                 -webkit-overflow-scrolling: touch;
             }
             #tab-grid.filters-open .grid-scroll {
                 max-height: calc(100dvh - 490px - env(safe-area-inset-bottom));
             }
-            .matrix { font-size: 0.72rem; }
-            .matrix th, .matrix td { padding: 4px 5px; }
+            .matrix { font-size: 0.8rem; }
+            .matrix th, .matrix td { padding: 8px 6px; }
             .matrix th.matrix-account,
             .matrix td.matrix-account {
-                min-width: 108px;
-                max-width: 128px;
-                font-size: 0.72rem;
+                position: sticky;
+                left: 0;
+                min-width: 112px;
+                max-width: 140px;
+                font-size: 0.8rem;
+                line-height: 1.25;
+                background: #fff;
+                box-shadow: 2px 0 0 #e5e7eb;
             }
+            .matrix thead th.matrix-account { z-index: 5; background: #f8fafc; }
+            .matrix tfoot td.matrix-account { z-index: 4; background: #f8fafc; }
             .matrix td.matrix-account {
                 white-space: normal;
-                line-height: 1.2;
             }
-            .matrix-cell, .matrix-total { min-width: 84px; }
-            .matrix-sort { padding: 8px 4px; }
-            .matrix-amt { font-size: 0.7rem; }
-            .matrix-status { font-size: 0.6rem; }
+            .matrix-cell, .matrix-total { min-width: 96px; }
+            .matrix-sort { min-height: 44px; padding: 10px 6px; }
+            .matrix-pay { min-height: 36px; padding: 8px 6px; font-size: 0.75rem; }
+            .matrix-amt { font-size: 0.8rem; }
+            .matrix-status { font-size: 0.7rem; }
+            .grid-days-open,
+            .grid-days-back,
+            .grid-filter-toggle { font-size: 0.9rem; }
             .grid-days-open,
             .grid-days-bar,
             .grid-days-note { margin-left: 8px; margin-right: 8px; }
+            .grid-days-open, .grid-days-back { min-height: 44px; }
             .grid-days-open { width: calc(100% - 16px); }
-            .grid-days-bar { flex-direction: column; align-items: stretch; }
+            .grid-days-title { font-size: 1.05rem; }
+            .grid-days-proj,
+            .grid-days-month-totals,
+            .grid-day-totals { font-size: 0.8rem; gap: 6px 12px; }
+            .grid-days-bar { flex-direction: column; align-items: stretch; gap: 8px; }
             .grid-days-back { align-self: flex-start; }
+            .grid-day { padding: 12px; }
+            .grid-day-num { font-size: 1.05rem; }
+            .grid-day-name { font-size: 0.8rem; }
+            .grid-day-hit { min-height: 44px; }
+            .grid-day-desc { font-size: 0.95rem; }
+            .grid-day-item .pay-btn { min-height: 44px; }
             #tab-grid.grid-days-mode .grid-scroll {
-                max-height: calc(100dvh - 370px - env(safe-area-inset-bottom));
+                max-height: calc(100dvh - 390px - env(safe-area-inset-bottom));
             }
             #tab-grid.grid-days-mode.filters-open .grid-scroll {
-                max-height: calc(100dvh - 540px - env(safe-area-inset-bottom));
+                max-height: calc(100dvh - 560px - env(safe-area-inset-bottom));
             }
         }
         .empty p { font-size: 0.95rem; }
@@ -2120,6 +2146,19 @@
             font-weight: 600;
         }
         .drawer-menu a svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+        @media (max-width: 720px) {
+            .bill-check { width: 44px; height: 44px; }
+            .bill-card { padding: 14px 12px; }
+            .bill-title { font-size: 1rem; }
+            .tab-filters select,
+            .tab-filters input,
+            .tab-filters .clear-btn { min-height: 44px; font-size: 0.9rem; }
+            .pay-btn, .create-btn { min-height: 44px; padding: 10px 12px; }
+            .edit-btn { width: 44px; height: 44px; }
+            .drawer-close { width: 44px; height: 44px; }
+            .drawer-menu a { min-height: 44px; }
+        }
     </style>
 </head>
 <body class="hide-top-panels">
