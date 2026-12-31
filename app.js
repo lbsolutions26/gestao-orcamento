@@ -313,26 +313,11 @@ async function handleUserProfileSubmit(e) {
 // DESABILITAR E LIMPAR SERVICE WORKER
 // ==========================================
 async function registerServiceWorker() {
-    if ('serviceWorker' in navigator) {
-        try {
-            // Desregistrar TODOS os service workers existentes
-            const registrations = await navigator.serviceWorker.getRegistrations();
-            for (let registration of registrations) {
-                await registration.unregister();
-                console.log('🗑️ Service Worker desregistrado');
-            }
-            
-            // Limpar TODOS os caches
-            const cacheNames = await caches.keys();
-            for (let cacheName of cacheNames) {
-                await caches.delete(cacheName);
-                console.log('🗑️ Cache removido:', cacheName);
-            }
-            
-            console.log('✅ Service Worker e caches completamente removidos');
-        } catch (error) {
-            console.error('⚠️ Erro ao limpar Service Worker:', error);
-        }
+    if (!('serviceWorker' in navigator)) return;
+    try {
+        await navigator.serviceWorker.register('/service-worker.js');
+    } catch (error) {
+        console.error('Service Worker', error);
     }
 }
 

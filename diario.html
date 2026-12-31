@@ -7,22 +7,19 @@
     <meta name="description" content="Diário de contas - uso rápido pelo celular">
     <title>Diário · Gestão de Orçamento</title>
 
-    <link rel="manifest" href="manifest.json">
+    <link rel="manifest" href="manifest.webmanifest">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Diário">
     <link rel="icon" type="image/png" href="icon-192.png">
-    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-180.png">
 
-    <!-- Limpa Service Worker antigo (evita cache infinito) -->
     <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(regs => {
-                regs.forEach(r => r.unregister());
-            }).catch(() => {});
-            if (window.caches) {
-                caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
-            }
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/service-worker.js').catch(function () {});
+            });
         }
     </script>
 
