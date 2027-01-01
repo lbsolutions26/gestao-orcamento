@@ -1425,13 +1425,46 @@
         .matrix tfoot td.matrix-account { z-index: 4; }
         .matrix tfoot td.matrix-net-pos { color: #065f46; }
         .matrix tfoot td.matrix-net-neg { color: #9f1239; }
+        .matrix tfoot tr:first-child:not(:last-child) td {
+            bottom: var(--grid-foot-row, 34px);
+            z-index: 3;
+        }
+        .matrix tfoot tr:first-child:not(:last-child) td.matrix-account { z-index: 5; }
+        .matrix tfoot tr.matrix-proj td { background: #fffbeb; }
+        .matrix tfoot td.is-tight { box-shadow: inset 0 -3px 0 #d97706; }
+        .matrix thead th.matrix-day {
+            min-width: 76px;
+            line-height: 1.15;
+            padding: 6px 4px;
+        }
+        .matrix-day-num {
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+        .matrix-day-name {
+            display: block;
+            font-size: 0.62rem;
+            font-weight: 600;
+            text-transform: capitalize;
+            opacity: 0.8;
+        }
+        .matrix thead th.is-today { background: #eef2ff; color: var(--primary-dark); }
+        .matrix td.is-today { box-shadow: inset 2px 0 0 #c7d2fe, inset -2px 0 0 #c7d2fe; }
+        .matrix thead th.is-tight { color: #92400e; }
+        .matrix-days .matrix-cell,
+        .matrix-days thead th.matrix-day,
+        .matrix-days tfoot td.matrix-total { min-width: 76px; }
+        .matrix-days .matrix-amt { font-size: 0.72rem; }
+        .matrix-days .matrix-pay { font-size: 0.64rem; padding: 3px 4px; }
 
-        .grid-days-open {
+        .grid-days-bar {
             display: flex;
             align-items: center;
-            justify-content: center;
-            margin: 0 12px 10px;
-            width: calc(100% - 24px);
+            gap: 10px;
+            margin: 0 12px 8px;
+        }
+        .grid-days-back {
+            flex-shrink: 0;
             border: 1px solid var(--primary);
             background: var(--primary-light);
             color: var(--primary-dark);
@@ -1441,32 +1474,23 @@
             font-weight: 700;
             cursor: pointer;
         }
-        .grid-days-open[hidden] { display: none !important; }
-        .grid-days-bar {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin: 0 12px 8px;
-        }
-        .grid-days-back {
-            flex-shrink: 0;
-            border: 1px solid var(--border);
-            background: white;
-            color: var(--text);
-            border-radius: 10px;
-            padding: 8px 12px;
-            font-size: 0.82rem;
-            font-weight: 700;
-            cursor: pointer;
-        }
         .grid-days-heading { min-width: 0; flex: 1; }
         .grid-days-title {
+            display: block;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: inherit;
+            font: inherit;
             font-weight: 800;
             text-transform: capitalize;
+            text-align: left;
             font-size: 0.95rem;
+            cursor: pointer;
         }
-        .grid-days-month-totals,
-        .grid-day-totals {
+        .grid-days-month-totals {
             display: flex;
             flex-wrap: wrap;
             gap: 4px 10px;
@@ -1475,10 +1499,8 @@
             color: var(--text-muted);
             font-variant-numeric: tabular-nums;
         }
-        .grid-days-month-totals .matrix-net-pos,
-        .grid-day-totals .matrix-net-pos { color: #065f46; }
-        .grid-days-month-totals .matrix-net-neg,
-        .grid-day-totals .matrix-net-neg { color: #9f1239; }
+        .grid-days-month-totals .matrix-net-pos { color: #065f46; }
+        .grid-days-month-totals .matrix-net-neg { color: #9f1239; }
         .grid-days-proj {
             margin-top: 3px;
             font-size: 0.75rem;
@@ -1486,102 +1508,13 @@
             line-height: 1.35;
             color: var(--text);
         }
-        .grid-day-flag {
-            margin-left: auto;
-            font-size: 0.68rem;
-            font-weight: 800;
-            color: #92400e;
-        }
-        .grid-day.is-proj-neg .grid-day-flag { color: #9f1239; }
         .grid-days-note {
             margin: 0 12px 8px;
             font-size: 0.8rem;
             color: var(--text-muted);
         }
         #tab-grid.grid-days-mode .grid-scroll {
-            max-height: calc(100vh - 320px);
-        }
-        .grid-day {
-            border-bottom: 1px solid var(--border);
-            padding: 10px 12px;
-        }
-        .grid-day.is-empty { padding: 7px 12px; }
-        .grid-day.is-today { background: var(--primary-light); }
-        .grid-day-head {
-            display: flex;
-            align-items: baseline;
-            gap: 8px;
-            margin-bottom: 6px;
-        }
-        .grid-day.is-empty .grid-day-head { margin-bottom: 2px; }
-        .grid-day-num {
-            font-weight: 800;
-            font-size: 1rem;
-            min-width: 1.5rem;
-            font-variant-numeric: tabular-nums;
-        }
-        .grid-day.is-today .grid-day-num { color: var(--primary-dark); }
-        .grid-day-name {
-            text-transform: capitalize;
-            color: var(--text-muted);
-            font-size: 0.75rem;
-            font-weight: 700;
-        }
-        .grid-day-empty {
-            color: var(--text-muted);
-            font-size: 0.78rem;
-            margin-bottom: 4px;
-        }
-        .grid-day-item {
-            display: flex;
-            width: 100%;
-            min-width: 0;
-            align-items: center;
-            gap: 8px;
-            text-align: left;
-            font: inherit;
-            border: 0;
-            border-radius: 10px;
-            padding: 8px 10px;
-            margin: 0 0 6px;
-        }
-        .grid-day-hit {
-            display: flex;
-            flex: 1;
-            min-width: 0;
-            align-items: center;
-            gap: 10px;
-            text-align: left;
-            font: inherit;
-            color: inherit;
-            background: none;
-            border: 0;
-            padding: 0;
-            cursor: pointer;
-        }
-        .grid-day-item .pay-btn { flex-shrink: 0; }
-        .grid-day-item:hover { filter: brightness(0.97); }
-        .grid-day-item.paid { background: #ecfdf5; color: #065f46; }
-        .grid-day-item.pending { background: #fffbeb; color: #92400e; }
-        .grid-day-item.today { background: #fff7ed; color: #9a3412; }
-        .grid-day-item.overdue { background: #fff1f2; color: #9f1239; }
-        .grid-day-main { flex: 1; min-width: 0; }
-        .grid-day-desc,
-        .grid-day-supplier {
-            display: block;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .grid-day-desc { font-weight: 700; }
-        .grid-day-supplier { font-size: 0.75rem; opacity: 0.85; }
-        .grid-day-side {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            margin-left: auto;
-            text-align: right;
-            flex-shrink: 0;
+            max-height: calc(100vh - 430px);
         }
 
         @media (max-width: 720px) {
@@ -1647,31 +1580,25 @@
             .matrix-pay { min-height: 36px; padding: 8px 6px; font-size: 0.75rem; }
             .matrix-amt { font-size: 0.8rem; }
             .matrix-status { font-size: 0.7rem; }
-            .grid-days-open,
             .grid-days-back,
             .grid-filter-toggle { font-size: 0.9rem; }
-            .grid-days-open,
             .grid-days-bar,
             .grid-days-note { margin-left: 8px; margin-right: 8px; }
-            .grid-days-open, .grid-days-back { min-height: 44px; }
-            .grid-days-open { width: calc(100% - 16px); }
+            .grid-days-back, .grid-days-title { min-height: 44px; }
             .grid-days-title { font-size: 1.05rem; }
             .grid-days-proj,
-            .grid-days-month-totals,
-            .grid-day-totals { font-size: 0.8rem; gap: 6px 12px; }
+            .grid-days-month-totals { font-size: 0.8rem; gap: 6px 12px; }
             .grid-days-bar { flex-direction: column; align-items: stretch; gap: 8px; }
             .grid-days-back { align-self: flex-start; }
-            .grid-day { padding: 12px; }
-            .grid-day-num { font-size: 1.05rem; }
-            .grid-day-name { font-size: 0.8rem; }
-            .grid-day-hit { min-height: 44px; }
-            .grid-day-desc { font-size: 0.95rem; }
-            .grid-day-item .pay-btn { min-height: 44px; }
+            .matrix thead th.matrix-day,
+            .matrix-days .matrix-cell,
+            .matrix-days tfoot td.matrix-total { min-width: 72px; }
+            .matrix-day-name { font-size: 0.68rem; }
             #tab-grid.grid-days-mode .grid-scroll {
-                max-height: calc(100dvh - 390px - env(safe-area-inset-bottom));
+                max-height: calc(100dvh - 490px - env(safe-area-inset-bottom));
             }
             #tab-grid.grid-days-mode.filters-open .grid-scroll {
-                max-height: calc(100dvh - 560px - env(safe-area-inset-bottom));
+                max-height: calc(100dvh - 660px - env(safe-area-inset-bottom));
             }
         }
         .empty p { font-size: 0.95rem; }
@@ -2384,9 +2311,8 @@
                 <button type="button" class="lg pending" data-grid-status="open" aria-pressed="false" title="Mostrar só as contas em aberto neste mês">Aberto</button>
                 <button type="button" class="lg overdue" data-grid-status="overdue" aria-pressed="false" title="Mostrar só as contas atrasadas neste mês">Atrasada</button>
                 <button type="button" class="lg empty" data-grid-status="empty" aria-pressed="false" title="Mostrar só as contas sem lançamento neste mês">Vazio</button>
-                <span class="grid-legend-help">Toque em um status para filtrar o mês selecionado. Toque de novo para limpar.</span>
+                <span class="grid-legend-help">Toque em um status para filtrar o mês selecionado. Toque de novo para limpar. Toque no nome do mês para ver os dias.</span>
             </div>
-            <button type="button" class="grid-days-open" id="grid-days-open" title="Abrir o mês selecionado dia a dia, com o saldo projetado">Ver mês em dias</button>
             <div id="grid-table"></div>
         </section>
     </main>
@@ -2685,7 +2611,7 @@ const state = {
         catch (e) { return 'account'; }
     })(),
     gridStatus: null,     // paid | open | overdue | empty | null
-    gridDaysOpen: false,  // mês selecionado aberto dia a dia
+    gridDaysOpen: false,  // colunas da grade trocadas pelos dias do mês clicado
     gridDaysRevealKey: null,
     gridSavedScroll: null, // rolagem da grade anual ao abrir os dias
     gridRevealKey: null,  // ano já posicionado no mês selecionado
@@ -3583,18 +3509,6 @@ function setupEvents() {
             renderGrid();
         });
     });
-    const gridDaysBtn = document.getElementById('grid-days-open');
-    if (gridDaysBtn) {
-        gridDaysBtn.addEventListener('click', () => {
-            const scroller = document.querySelector('#grid-table .grid-scroll');
-            if (scroller && scroller.querySelector('.matrix')) {
-                state.gridSavedScroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
-            }
-            state.gridDaysOpen = true;
-            renderGrid();
-        });
-    }
-
     // Filtros por aba
     ['month', 'recurring', 'paid', 'grid'].forEach(tab => {
         const sel = document.getElementById(`filter-type-${tab}`);
@@ -4980,9 +4894,7 @@ function txCalendarDay(t) {
     return d.getDate();
 }
 
-function gridMonthTransactions() {
-    const year = state.viewYear;
-    const month = state.viewMonth;
+function gridGroupsForYear(year) {
     const yearTx = state.allTx.filter(t => txMonth(t).y === year);
     const filtered = applyFilter(yearTx, state.filters.grid);
     const byCategory = state.gridGroup === 'category';
@@ -4991,47 +4903,148 @@ function gridMonthTransactions() {
         const key = byCategory
             ? ('cat::' + ((t.category || '').trim().toLowerCase() || 'sem categoria'))
             : groupKeyOf(t);
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(t);
+        const label = byCategory
+            ? ((t.category || '').trim() || 'Sem categoria')
+            : groupLabelOf(t);
+        if (!groups.has(key)) groups.set(key, { label, txs: [] });
+        const group = groups.get(key);
+        group.txs.push(t);
+        if (label.length > group.label.length) group.label = label;
     }
-    const kept = [];
-    for (const txs of groups.values()) {
-        const monthTxs = txs.filter(t => {
-            const tm = txMonth(t);
-            return tm.y === year && tm.m === month;
-        });
-        if (state.gridStatus && monthBucket(monthTxs) !== state.gridStatus) continue;
-        kept.push(...monthTxs);
-    }
-    return kept;
+    return [...groups.values()];
 }
 
-function gridDayItemHTML(t) {
-    const status = cellStatus([t]);
-    const incomeOnly = (t.type || 'expense') === 'income';
-    const label = gridStatusLabel(status, incomeOnly);
-    const desc = (t.description || '').trim();
-    const sup = (t.supplier || '').trim();
-    const title = desc || sup || 'Sem nome';
-    const supplier = (desc && sup)
-        ? `<span class="grid-day-supplier">${escapeHtml(sup)}</span>`
-        : '';
-    const pay = isPaid(t)
-        ? `<button type="button" class="pay-btn unpay" data-toggle="${Number(t.id)}">Desfazer</button>`
-        : `<button type="button" class="pay-btn" data-toggle="${Number(t.id)}">Marcar pago</button>`;
-    return `<div class="grid-day-item ${status}">
-        <button type="button" class="grid-day-hit" data-open="${Number(t.id)}">
-            <span class="grid-day-main">
-                <span class="grid-day-desc">${escapeHtml(title)}</span>
-                ${supplier}
-            </span>
-            <span class="grid-day-side">
-                <span class="matrix-amt">${fmtMoney(Number(t.amount || 0))}</span>
-                <span class="matrix-status">${label}</span>
-            </span>
-        </button>
-        ${pay}
-    </div>`;
+function gridNetLabel(income, expense) {
+    const net = income - expense;
+    const cls = net < 0 ? 'matrix-net-neg' : (net > 0 ? 'matrix-net-pos' : '');
+    return {
+        net,
+        text: fmtMoney(net),
+        title: `Recebimentos ${fmtMoney(income)} − a pagar ${fmtMoney(expense)}`,
+        cls
+    };
+}
+
+function gridMatrixCellHTML(txs, extraClass) {
+    const current = extraClass ? ' ' + extraClass : '';
+    if (!txs || !txs.length) {
+        return { html: `<td class="matrix-cell empty${current}">—</td>`, exp: 0, inc: 0 };
+    }
+    let exp = 0;
+    let inc = 0;
+    for (const t of txs) {
+        const v = Number(t.amount || 0);
+        if (t.type === 'income') inc += v;
+        else exp += v;
+    }
+    const status = cellStatus(txs);
+    const incomeOnly = inc > 0 && exp === 0;
+    const statusLabel = gridStatusLabel(status, incomeOnly);
+    const multi = txs.length > 1 ? ` <span class="matrix-multi">${txs.length}×</span>` : '';
+    const accounts = new Map();
+    for (const t of txs) {
+        const key = groupKeyOf(t);
+        if (!accounts.has(key)) accounts.set(key, { label: groupLabelOf(t), amount: 0, id: t.id });
+        accounts.get(key).amount += Number(t.amount || 0);
+    }
+    const oneAccount = accounts.size === 1;
+    const listed = [...accounts.values()];
+    const tip = oneAccount
+        ? txs.map(t => `${fmtMoney(t.amount)} · ${isPaid(t) ? 'pago' : 'em aberto'}`).join(' | ')
+        : listed.slice(0, 8).map(a => `${a.label}: ${fmtMoney(a.amount)}`).join(' | ')
+            + (listed.length > 8 ? ` | e mais ${listed.length - 8}` : '');
+    const ids = txs.map(t => Number(t.id)).filter(n => Number.isFinite(n)).join(',');
+    const openAttr = oneAccount ? ` data-open="${listed[0].id}"` : '';
+    const cellPop = oneAccount ? '' : ` data-grid-pop="${ids}"`;
+    const html = `<td class="matrix-cell ${status}${current}${oneAccount ? '' : ' no-open has-pop'}"${openAttr}${cellPop} title="${escapeAttr(tip)}">
+                <div class="matrix-amt">${fmtMoney(exp + inc)}${multi}</div>
+                <div class="matrix-status">${statusLabel}</div>
+                <button type="button" class="matrix-pay" data-grid-pop="${ids}">Baixar</button>
+            </td>`;
+    return { html, exp, inc };
+}
+
+function gridGroupHeaderHTML() {
+    return `<th class="matrix-account"><select class="matrix-group-select" data-grid-group aria-label="Agrupar as linhas">
+            <option value="account"${state.gridGroup === 'category' ? '' : ' selected'}>Conta</option>
+            <option value="category"${state.gridGroup === 'category' ? ' selected' : ''}>Categoria</option>
+        </select></th>`;
+}
+
+function syncGridFilterToggle() {
+    const gridToggle = document.getElementById('grid-filter-toggle');
+    if (!gridToggle) return;
+    const active = filterIsActive('grid');
+    gridToggle.classList.toggle('has-active', active);
+    gridToggle.textContent = active ? 'Filtros ativos' : 'Filtros';
+}
+
+function pinGridFoot(scroller) {
+    if (!scroller) return;
+    const table = scroller.querySelector('table');
+    const rows = scroller.querySelectorAll('tfoot tr');
+    if (!table || rows.length < 2) return;
+    const height = rows[rows.length - 1].getBoundingClientRect().height;
+    if (height) table.style.setProperty('--grid-foot-row', Math.ceil(height) + 'px');
+}
+
+async function openGridMonthDays(month) {
+    if (!Number.isInteger(month) || month < 0 || month > 11) return;
+    if (state.gridDaysOpen && state.viewMonth === month) {
+        closeGridDays();
+        return;
+    }
+    const scroller = document.querySelector('#grid-table .grid-scroll');
+    if (scroller && !state.gridDaysOpen) {
+        state.gridSavedScroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
+    }
+    state.gridDaysOpen = true;
+    state.gridDaysRevealKey = null;
+    if (state.viewMonth !== month) {
+        state.viewMonth = month;
+        try { await loadBudgets(); } catch (e) {}
+        render();
+        return;
+    }
+    renderGrid();
+}
+
+function closeGridDays() {
+    state.gridDaysOpen = false;
+    renderGrid();
+}
+
+function bindGridFrame(box, mode) {
+    bindGridInteractions(box);
+    box.querySelectorAll('[data-grid-group]').forEach(sel => {
+        sel.addEventListener('change', () => {
+            state.gridGroup = sel.value === 'category' ? 'category' : 'account';
+            try { localStorage.setItem('grid_group_mode', state.gridGroup); } catch (e) {}
+            renderGrid();
+        });
+    });
+    if (mode === 'year') {
+        box.querySelectorAll('[data-sort-month]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const raw = btn.dataset.sortMonth;
+                state.gridSortMonth = raw === 'total' ? 'total' : null;
+                renderGrid();
+            });
+        });
+        box.querySelectorAll('[data-open-month]').forEach(btn => {
+            btn.addEventListener('click', () => openGridMonthDays(Number(btn.dataset.openMonth)));
+        });
+        return;
+    }
+    box.querySelectorAll('[data-sort-month]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            state.gridSortMonth = state.gridSortMonth === 'total' ? null : 'total';
+            renderGrid();
+        });
+    });
+    box.querySelectorAll('[data-grid-days-back]').forEach(btn => {
+        btn.addEventListener('click', () => closeGridDays());
+    });
 }
 
 function gridPayButtonHTML(t) {
@@ -5185,9 +5198,7 @@ function renderGrid() {
     const box = document.getElementById('grid-table');
     if (!box) return;
     syncGridStatusButtons();
-    const daysBtn = document.getElementById('grid-days-open');
     const gridSection = document.getElementById('tab-grid');
-    if (daysBtn) daysBtn.hidden = !!state.gridDaysOpen;
     if (gridSection) gridSection.classList.toggle('grid-days-mode', !!state.gridDaysOpen);
     if (state.gridDaysOpen) {
         renderGridDays(box);
@@ -5195,26 +5206,8 @@ function renderGrid() {
     }
 
     const year = state.viewYear;
-    const yearTx = state.allTx.filter(t => txMonth(t).y === year);
-    const filtered = applyFilter(yearTx, state.filters.grid);
     const months = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-
-    const byCategory = state.gridGroup === 'category';
-    const groups = new Map();
-    for (const t of filtered) {
-        const key = byCategory
-            ? ('cat::' + ((t.category || '').trim().toLowerCase() || 'sem categoria'))
-            : groupKeyOf(t);
-        const label = byCategory
-            ? ((t.category || '').trim() || 'Sem categoria')
-            : groupLabelOf(t);
-        if (!groups.has(key)) groups.set(key, { label, txs: [] });
-        const group = groups.get(key);
-        group.txs.push(t);
-        if (label.length > group.label.length) group.label = label;
-    }
-
-    const rows = [...groups.values()];
+    const rows = gridGroupsForYear(year);
     syncGridStatusButtons();
     if (rows.length === 0) {
         const msg = filterIsActive('grid')
@@ -5277,55 +5270,21 @@ function renderGrid() {
     const monthLabels = months.map(m =>
         new Date(year, m, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
     );
-    const sortMark = (key) => state.gridSortMonth === key ? '<span class="matrix-sort-mark">▼</span>' : '';
+    const sortMark = state.gridSortMonth === 'total' ? '<span class="matrix-sort-mark">▼</span>' : '';
     const head = `<thead><tr>
-        <th class="matrix-account"><select class="matrix-group-select" data-grid-group aria-label="Agrupar as linhas">
-            <option value="account"${state.gridGroup === 'category' ? '' : ' selected'}>Conta</option>
-            <option value="category"${state.gridGroup === 'category' ? ' selected' : ''}>Categoria</option>
-        </select></th>
-        ${months.map(m => `<th class="matrix-month${m === state.viewMonth ? ' is-current' : ''}${state.gridSortMonth === m ? ' is-sorted' : ''}"><button type="button" class="matrix-sort" data-sort-month="${m}" title="Ordenar do maior para o menor">${escapeHtml(monthLabels[m])}${sortMark(m)}</button></th>`).join('')}
-        <th class="matrix-month${state.gridSortMonth === 'total' ? ' is-sorted' : ''}"><button type="button" class="matrix-sort" data-sort-month="total" title="Ordenar do maior para o menor">Total${sortMark('total')}</button></th>
+        ${gridGroupHeaderHTML()}
+        ${months.map(m => `<th class="matrix-month${m === state.viewMonth ? ' is-current' : ''}"><button type="button" class="matrix-sort" data-open-month="${m}" title="Ver ${escapeAttr(monthName(year, m))} dia a dia">${escapeHtml(monthLabels[m])}</button></th>`).join('')}
+        <th class="matrix-month${state.gridSortMonth === 'total' ? ' is-sorted' : ''}"><button type="button" class="matrix-sort" data-sort-month="total" title="Ordenar do maior para o menor">Total${sortMark}</button></th>
     </tr></thead>`;
 
     const body = prepared.map(row => {
         let rowExp = 0;
         let rowInc = 0;
         const cells = row.byMonth.map((txs, m) => {
-            const current = m === state.viewMonth ? ' is-current' : '';
-            if (!txs.length) return `<td class="matrix-cell empty${current}">—</td>`;
-            let exp = 0;
-            let inc = 0;
-            for (const t of txs) {
-                const v = Number(t.amount || 0);
-                if (t.type === 'income') inc += v;
-                else exp += v;
-            }
-            rowExp += exp;
-            rowInc += inc;
-            const status = cellStatus(txs);
-            const incomeOnly = inc > 0 && exp === 0;
-            const statusLabel = gridStatusLabel(status, incomeOnly);
-            const multi = txs.length > 1 ? ` <span class="matrix-multi">${txs.length}×</span>` : '';
-            const accounts = new Map();
-            for (const t of txs) {
-                const key = groupKeyOf(t);
-                if (!accounts.has(key)) accounts.set(key, { label: groupLabelOf(t), amount: 0, id: t.id });
-                accounts.get(key).amount += Number(t.amount || 0);
-            }
-            const oneAccount = accounts.size === 1;
-            const listed = [...accounts.values()];
-            const tip = oneAccount
-                ? txs.map(t => `${fmtMoney(t.amount)} · ${isPaid(t) ? 'pago' : 'em aberto'}`).join(' | ')
-                : listed.slice(0, 8).map(a => `${a.label}: ${fmtMoney(a.amount)}`).join(' | ')
-                    + (listed.length > 8 ? ` | e mais ${listed.length - 8}` : '');
-            const ids = txs.map(t => Number(t.id)).filter(n => Number.isFinite(n)).join(',');
-            const openAttr = oneAccount ? ` data-open="${listed[0].id}"` : '';
-            const cellPop = oneAccount ? '' : ` data-grid-pop="${ids}"`;
-            return `<td class="matrix-cell ${status}${current}${oneAccount ? '' : ' no-open has-pop'}"${openAttr}${cellPop} title="${escapeAttr(tip)}">
-                <div class="matrix-amt">${fmtMoney(exp + inc)}${multi}</div>
-                <div class="matrix-status">${statusLabel}</div>
-                <button type="button" class="matrix-pay" data-grid-pop="${ids}">Baixar</button>
-            </td>`;
+            const cell = gridMatrixCellHTML(txs, m === state.viewMonth ? 'is-current' : '');
+            rowExp += cell.exp;
+            rowInc += cell.inc;
+            return cell.html;
         }).join('');
         const rowSum = columnSumLabel([
             { type: 'expense', amount: rowExp },
@@ -5338,21 +5297,12 @@ function renderGrid() {
         </tr>`;
     }).join('');
 
-    const netLabel = (income, expense) => {
-        const net = income - expense;
-        const cls = net < 0 ? 'matrix-net-neg' : (net > 0 ? 'matrix-net-pos' : '');
-        return {
-            text: fmtMoney(net),
-            title: `Recebimentos ${fmtMoney(income)} − a pagar ${fmtMoney(expense)}`,
-            cls
-        };
-    };
     const footCells = months.map(m => {
         const current = m === state.viewMonth ? ' is-current' : '';
-        const net = netLabel(monthInc[m], monthExp[m]);
+        const net = gridNetLabel(monthInc[m], monthExp[m]);
         return `<td class="matrix-total ${net.cls}${current}" title="${escapeAttr(net.title)}">${net.text}</td>`;
     }).join('');
-    const grand = netLabel(
+    const grand = gridNetLabel(
         monthInc.reduce((s, v) => s + v, 0),
         monthExp.reduce((s, v) => s + v, 0)
     );
@@ -5363,7 +5313,7 @@ function renderGrid() {
     </tr></tfoot>`;
 
     const scroller = box.querySelector('.grid-scroll');
-    const returningFromDays = !!(scroller && !scroller.querySelector('.matrix') && state.gridSavedScroll);
+    const returningFromDays = !!(scroller && scroller.dataset.gridDays === '1' && state.gridSavedScroll);
     const scrollLeft = returningFromDays ? state.gridSavedScroll.left : (scroller ? scroller.scrollLeft : 0);
     const scrollTop = returningFromDays ? state.gridSavedScroll.top : (scroller ? scroller.scrollTop : 0);
     if (returningFromDays) state.gridSavedScroll = null;
@@ -5385,82 +5335,107 @@ function renderGrid() {
         nextScroller.scrollLeft = scrollLeft;
         nextScroller.scrollTop = scrollTop;
     }
-    const gridToggle = document.getElementById('grid-filter-toggle');
-    if (gridToggle) {
-        const active = filterIsActive('grid');
-        gridToggle.classList.toggle('has-active', active);
-        gridToggle.textContent = active ? 'Filtros ativos' : 'Filtros';
+    syncGridFilterToggle();
+    bindGridFrame(box, 'year');
+}
+
+function gridDaysBarHTML(year, month, monthInc, monthExp, projNote) {
+    const monthNet = gridNetLabel(monthInc, monthExp);
+    return `<div class="grid-days-bar">
+        <button type="button" class="grid-days-back" data-grid-days-back>← Voltar</button>
+        <div class="grid-days-heading">
+            <button type="button" class="grid-days-title" data-grid-days-back title="Voltar para a visão de meses">${escapeHtml(monthName(year, month))}</button>
+            <div class="grid-days-month-totals">
+                <span>No mês</span>
+                <span>Receitas ${fmtMoney(monthInc)}</span>
+                <span>Despesas ${fmtMoney(monthExp)}</span>
+                <span class="${monthNet.cls}">Saldo ${monthNet.text}</span>
+            </div>
+            ${projNote ? `<div class="grid-days-proj">${escapeHtml(projNote)}</div>` : ''}
+        </div>
+    </div>`;
+}
+
+function gridProjectedNote(tightDay, tightVal, negDay, negVal) {
+    if (tightDay === null) return '';
+    const tightTxt = `Mais apertado no dia ${tightDay}: ${fmtMoney(tightVal)}.`;
+    if (negDay === null) return `O saldo projetado não fica negativo neste mês. ${tightTxt}`;
+    if (negDay === tightDay) {
+        return `O saldo projetado fica negativo no dia ${negDay} (${fmtMoney(tightVal)}), o ponto mais apertado do mês.`;
     }
-    bindGridInteractions(box);
-    box.querySelectorAll('[data-sort-month]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const raw = btn.dataset.sortMonth;
-            state.gridSortMonth = raw === 'name' ? null : (raw === 'total' ? 'total' : Number(raw));
-            renderGrid();
-        });
-    });
-    box.querySelectorAll('[data-grid-group]').forEach(sel => {
-        sel.addEventListener('change', () => {
-            state.gridGroup = sel.value === 'category' ? 'category' : 'account';
-            try { localStorage.setItem('grid_group_mode', state.gridGroup); } catch (e) {}
-            renderGrid();
-        });
-    });
+    return `O saldo projetado fica negativo no dia ${negDay} (${fmtMoney(negVal)}). ${tightTxt}`;
 }
 
 function renderGridDays(box) {
-    const gridToggle = document.getElementById('grid-filter-toggle');
-    if (gridToggle) {
-        const active = filterIsActive('grid');
-        gridToggle.classList.toggle('has-active', active);
-        gridToggle.textContent = active ? 'Filtros ativos' : 'Filtros';
-    }
+    syncGridFilterToggle();
 
     const year = state.viewYear;
     const month = state.viewMonth;
     const lastDay = new Date(year, month + 1, 0).getDate();
-    const txs = gridMonthTransactions();
-    const byDay = new Map();
-    for (const t of txs) {
-        const day = txCalendarDay(t);
-        if (!day || day < 1 || day > lastDay) continue;
-        if (!byDay.has(day)) byDay.set(day, []);
-        byDay.get(day).push(t);
+    const today = todayISO();
+    const rows = gridGroupsForYear(year);
+    let prepared = rows.map(row => {
+        const byDay = Array.from({ length: lastDay }, () => []);
+        for (const t of row.txs) {
+            const tm = txMonth(t);
+            if (tm.y !== year || tm.m !== month) continue;
+            const day = txCalendarDay(t);
+            if (!day || day < 1 || day > lastDay) continue;
+            byDay[day - 1].push(t);
+        }
+        const monthTxs = [];
+        for (const list of byDay) monthTxs.push(...list);
+        const total = monthTxs.reduce((s, t) => s + Number(t.amount || 0), 0);
+        return { ...row, byDay, monthTxs, total };
+    });
+    if (state.gridStatus) {
+        prepared = prepared.filter(row => monthBucket(row.monthTxs) === state.gridStatus);
     }
+    prepared.sort((a, b) => {
+        if (state.gridSortMonth !== 'total') return a.label.localeCompare(b.label, 'pt-BR');
+        const av = a.total || null;
+        const bv = b.total || null;
+        const aEmpty = av == null || av === 0;
+        const bEmpty = bv == null || bv === 0;
+        if (aEmpty && bEmpty) return a.label.localeCompare(b.label, 'pt-BR');
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
+        if (bv !== av) return bv - av;
+        return a.label.localeCompare(b.label, 'pt-BR');
+    });
 
-    const rank = { overdue: 0, today: 1, pending: 2, paid: 3 };
-    for (const list of byDay.values()) {
-        list.sort((a, b) => {
-            const diff = (rank[cellStatus([a])] ?? 9) - (rank[cellStatus([b])] ?? 9);
-            if (diff) return diff;
-            return groupLabelOf(a).localeCompare(groupLabelOf(b), 'pt-BR');
+    const dayInc = Array(lastDay).fill(0);
+    const dayExp = Array(lastDay).fill(0);
+    const dayCount = Array(lastDay).fill(0);
+    for (const row of prepared) {
+        row.byDay.forEach((txs, i) => {
+            dayCount[i] += txs.length;
+            for (const t of txs) {
+                const v = Number(t.amount || 0);
+                if (t.type === 'income') dayInc[i] += v;
+                else dayExp[i] += v;
+            }
         });
     }
 
-    const today = todayISO();
+    let projected = 0;
     let monthInc = 0;
     let monthExp = 0;
-    let projected = 0;
     let negDay = null;
     let negVal = 0;
     let tightDay = null;
     let tightVal = 0;
     const dayModels = [];
     for (let day = 1; day <= lastDay; day++) {
-        const list = byDay.get(day) || [];
-        let inc = 0;
-        let exp = 0;
-        for (const t of list) {
-            const v = Number(t.amount || 0);
-            if (t.type === 'income') inc += v;
-            else exp += v;
-        }
+        const inc = dayInc[day - 1];
+        const exp = dayExp[day - 1];
+        const count = dayCount[day - 1];
         monthInc += inc;
         monthExp += exp;
         const net = inc - exp;
         // Mesma conta da linha Saldo (recebimentos − a pagar), acumulada pelo vencimento.
         projected += net;
-        if (list.length) {
+        if (count) {
             if (negDay === null && projected < 0) {
                 negDay = day;
                 negVal = projected;
@@ -5470,96 +5445,110 @@ function renderGridDays(box) {
                 tightVal = projected;
             }
         }
-        dayModels.push({ day, list, inc, exp, net, projected });
-    }
-    const daysHtml = dayModels.map(model => {
-        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(model.day).padStart(2, '0')}`;
-        const weekday = new Date(year, month, model.day)
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const weekday = new Date(year, month, day)
             .toLocaleDateString('pt-BR', { weekday: 'short' })
             .replace('.', '');
-        const netCls = model.net < 0 ? 'matrix-net-neg' : (model.net > 0 ? 'matrix-net-pos' : '');
-        const projCls = model.projected < 0 ? 'matrix-net-neg' : (model.projected > 0 ? 'matrix-net-pos' : '');
-        const tight = model.day === tightDay;
-        const items = model.list.length
-            ? model.list.map(gridDayItemHTML).join('')
-            : '<div class="grid-day-empty">Sem lançamentos</div>';
-        const flag = tight ? '<span class="grid-day-flag">mais apertado</span>' : '';
-        return `<section class="grid-day${model.list.length ? '' : ' is-empty'}${iso === today ? ' is-today' : ''}${model.projected < 0 ? ' is-proj-neg' : ''}${tight ? ' is-proj-tight' : ''}" data-day="${model.day}">
-            <div class="grid-day-head">
-                <span class="grid-day-num">${model.day}</span>
-                <span class="grid-day-name">${escapeHtml(weekday)}</span>
-                ${flag}
-            </div>
-            <div class="grid-day-items">${items}</div>
-            <div class="grid-day-totals">
-                <span>Receitas ${fmtMoney(model.inc)}</span>
-                <span>Despesas ${fmtMoney(model.exp)}</span>
-                <span class="${netCls}" title="${escapeAttr(`Recebimentos ${fmtMoney(model.inc)} − a pagar ${fmtMoney(model.exp)}`)}">Saldo ${fmtMoney(model.net)}</span>
-                <span class="${projCls}" title="${escapeAttr('Saldo do mês acumulado até este dia, pela data de vencimento')}">Projetado ${fmtMoney(model.projected)}</span>
-            </div>
-        </section>`;
-    });
-
-    const monthNet = monthInc - monthExp;
-    const monthCls = monthNet < 0 ? 'matrix-net-neg' : (monthNet > 0 ? 'matrix-net-pos' : '');
-    let projNote = '';
-    if (tightDay !== null) {
-        const tightTxt = `Mais apertado no dia ${tightDay}: ${fmtMoney(tightVal)}.`;
-        if (negDay !== null) {
-            projNote = negDay === tightDay
-                ? `O saldo projetado fica negativo no dia ${negDay} (${fmtMoney(tightVal)}), o ponto mais apertado do mês.`
-                : `O saldo projetado fica negativo no dia ${negDay} (${fmtMoney(negVal)}). ${tightTxt}`;
-        } else {
-            projNote = `O saldo projetado não fica negativo neste mês. ${tightTxt}`;
-        }
+        dayModels.push({ day, inc, exp, net, projected, count, iso, weekday });
     }
-    const note = txs.length === 0
-        ? `<p class="grid-days-note">${filterIsActive('grid') || state.gridStatus ? 'Nenhum lançamento neste mês com o filtro atual.' : 'Nenhum lançamento neste mês.'}</p>`
-        : '';
+
+    const projNote = gridProjectedNote(tightDay, tightVal, negDay, negVal);
+    const bar = gridDaysBarHTML(year, month, monthInc, monthExp, projNote);
+    if (rows.length === 0 || prepared.length === 0) {
+        const names = { paid: 'pagas', open: 'em aberto', overdue: 'atrasadas', empty: 'sem lançamento' };
+        const msg = rows.length === 0
+            ? (filterIsActive('grid') ? 'Nenhum lançamento com esse filtro.' : 'Nenhuma conta neste ano.')
+            : `Nenhuma conta ${names[state.gridStatus] || ''} em ${monthName(year, month)}.`;
+        box.innerHTML = `${bar}<div class="empty empty-compact"><p>${escapeHtml(msg)}</p></div>`;
+        bindGridFrame(box, 'days');
+        return;
+    }
+
+    const sortMark = state.gridSortMonth === 'total' ? '<span class="matrix-sort-mark">▼</span>' : '';
+    const headDays = dayModels.map(model => {
+        const cls = ['matrix-day'];
+        if (model.iso === today) cls.push('is-today');
+        if (model.day === tightDay) cls.push('is-tight');
+        const tightTitle = model.day === tightDay ? ' title="Dia mais apertado do mês"' : '';
+        return `<th class="${cls.join(' ')}"${tightTitle}><span class="matrix-day-num">${model.day}</span><span class="matrix-day-name">${escapeHtml(model.weekday)}</span></th>`;
+    }).join('');
+    const head = `<thead><tr>
+        ${gridGroupHeaderHTML()}
+        ${headDays}
+        <th class="matrix-month${state.gridSortMonth === 'total' ? ' is-sorted' : ''}"><button type="button" class="matrix-sort" data-sort-month="total" title="Ordenar pelo total do mês">Total${sortMark}</button></th>
+    </tr></thead>`;
+
+    const body = prepared.map(row => {
+        let rowExp = 0;
+        let rowInc = 0;
+        const cells = row.byDay.map((txs, i) => {
+            const cell = gridMatrixCellHTML(txs, dayModels[i].iso === today ? 'is-today' : '');
+            rowExp += cell.exp;
+            rowInc += cell.inc;
+            return cell.html;
+        }).join('');
+        const rowSum = columnSumLabel([
+            { type: 'expense', amount: rowExp },
+            { type: 'income', amount: rowInc }
+        ]);
+        return `<tr>
+            <td class="matrix-account" title="${escapeAttr(row.label)}">${escapeHtml(row.label)}</td>
+            ${cells}
+            <td class="matrix-total" title="${escapeAttr(rowSum.title)}">${rowSum.text}</td>
+        </tr>`;
+    }).join('');
+
+    const monthNet = gridNetLabel(monthInc, monthExp);
+    const saldoCells = dayModels.map(model => {
+        const net = gridNetLabel(model.inc, model.exp);
+        const todayCls = model.iso === today ? ' is-today' : '';
+        return `<td class="matrix-total ${net.cls}${todayCls}" title="${escapeAttr(net.title)}">${net.text}</td>`;
+    }).join('');
+    const projCells = dayModels.map(model => {
+        const cls = model.projected < 0 ? 'matrix-net-neg' : (model.projected > 0 ? 'matrix-net-pos' : '');
+        const tight = model.day === tightDay ? ' is-tight' : '';
+        const todayCls = model.iso === today ? ' is-today' : '';
+        return `<td class="matrix-total ${cls}${tight}${todayCls}" title="${escapeAttr('Saldo do mês acumulado até este dia, pela data de vencimento')}">${fmtMoney(model.projected)}</td>`;
+    }).join('');
+    const finalProj = dayModels[dayModels.length - 1].projected;
+    const finalCls = finalProj < 0 ? 'matrix-net-neg' : (finalProj > 0 ? 'matrix-net-pos' : '');
+    const foot = `<tfoot>
+        <tr>
+            <td class="matrix-account" title="Recebimentos menos a pagar">Saldo</td>
+            ${saldoCells}
+            <td class="matrix-total ${monthNet.cls}" title="${escapeAttr(monthNet.title)}">${monthNet.text}</td>
+        </tr>
+        <tr class="matrix-proj">
+            <td class="matrix-account" title="Saldo do mês acumulado até cada dia, pela data de vencimento">Projetado</td>
+            ${projCells}
+            <td class="matrix-total ${finalCls}" title="${escapeAttr('Saldo acumulado até o fim do mês')}">${fmtMoney(finalProj)}</td>
+        </tr>
+    </tfoot>`;
+
     const prev = box.querySelector('.grid-scroll');
-    const scrollTop = prev ? prev.scrollTop : 0;
+    const keepScroll = !!(prev && prev.dataset.gridDays === '1');
+    const scrollLeft = keepScroll ? prev.scrollLeft : 0;
+    const scrollTop = keepScroll ? prev.scrollTop : 0;
     const revealKey = `${year}-${month}`;
     const shouldReveal = state.gridDaysRevealKey !== revealKey;
-
-    box.innerHTML = `<div class="grid-days">
-        <div class="grid-days-bar">
-            <button type="button" class="grid-days-back" data-grid-days-back>← Voltar à Grade</button>
-            <div class="grid-days-heading">
-                <div class="grid-days-title">${escapeHtml(monthName(year, month))}</div>
-                <div class="grid-days-month-totals">
-                    <span>No mês</span>
-                    <span>Receitas ${fmtMoney(monthInc)}</span>
-                    <span>Despesas ${fmtMoney(monthExp)}</span>
-                    <span class="${monthCls}">Saldo ${fmtMoney(monthNet)}</span>
-                </div>
-                ${projNote ? `<div class="grid-days-proj">${escapeHtml(projNote)}</div>` : ''}
-            </div>
-        </div>
-        ${note}
-        <div class="grid-scroll">${daysHtml.join('')}</div>
-    </div>`;
-
+    box.innerHTML = `${bar}<div class="grid-scroll" data-grid-days="1"><table class="matrix matrix-days">${head}<tbody>${body}</tbody>${foot}</table></div>`;
     const nextScroller = box.querySelector('.grid-scroll');
     if (nextScroller && shouldReveal) {
         state.gridDaysRevealKey = revealKey;
-        const todayRow = nextScroller.querySelector('.grid-day.is-today');
-        if (todayRow) {
+        const current = nextScroller.querySelector('thead th.is-today');
+        const account = nextScroller.querySelector('thead th.matrix-account');
+        if (current) {
             const scrollerRect = nextScroller.getBoundingClientRect();
-            const rowRect = todayRow.getBoundingClientRect();
-            nextScroller.scrollTop += rowRect.top - scrollerRect.top;
+            const cellRect = current.getBoundingClientRect();
+            const accountW = account ? account.getBoundingClientRect().width : 0;
+            nextScroller.scrollLeft += cellRect.left - scrollerRect.left - accountW;
         }
     } else if (nextScroller) {
+        nextScroller.scrollLeft = scrollLeft;
         nextScroller.scrollTop = scrollTop;
     }
-
-    bindGridInteractions(box);
-    const back = box.querySelector('[data-grid-days-back]');
-    if (back) {
-        back.addEventListener('click', () => {
-            state.gridDaysOpen = false;
-            renderGrid();
-        });
-    }
+    pinGridFoot(nextScroller);
+    bindGridFrame(box, 'days');
 }
 
 function renderPendingList(pending) {
