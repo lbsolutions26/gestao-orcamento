@@ -29,7 +29,7 @@ function actorOf(headerValue) {
   const presented = Array.isArray(headerValue) ? headerValue[0] : headerValue;
   if (typeof presented !== 'string' || presented.length < KEY_MIN) return null;
   const keys = [
-    ['claude', process.env.IA_KEY_CLAUDE],
+    ['muse', process.env.IA_KEY_MUSE],
     ['musa', process.env.IA_KEY_MUSA]
   ];
   for (const [name, secret] of keys) {
@@ -254,6 +254,72 @@ function numericId(id) {
   return String(id);
 }
 
+function sent(input, name) {
+  return Object.prototype.hasOwnProperty.call(input, name);
+}
+
+function textOrNull(value) {
+  if (value == null) return null;
+  const text = String(value);
+  return text === '' ? null : text;
+}
+
+async function editar(supabase, input) {
+  const clean = numericId(input.id);
+  const { data: currentData, error: readError } = await scoped(supabase)
+    .select(ROW_COLUMNS)
+    .eq('id', clean);
+  if (readError) dbFail(readError);
+  const current = Array.isArray(currentData) ? currentData[0] : null;
+  if (!current || !sameId(current.family_id, FAMILY_ID)) {
+    fail('Lançamento não encontrado ou sem permissão.', 404);
+  }
+
+  const patch = {};
+  if (sent(input, 'tipo')) {
+    const type = input.tipo;
+    if (type !== 'expense' && type !== 'income') fail('--tipo deve ser expense ou income.', 400);
+    patch.type = type;
+  }
+  if (sent(input, 'descricao')) patch.description = textOrNull(input.descricao);
+  if (sent(input, 'fornecedor')) patch.supplier = textOrNull(input.fornecedor);
+  if (sent(input, 'valor')) {
+    const amount = Number(String(input.valor == null ? '' : input.valor).replace(',', '.'));
+    if (!Number.isFinite(amount) || amount <= 0) fail('--valor deve ser maior que zero.', 400);
+    patch.amount = amount;
+  }
+  if (sent(input, 'categoria')) patch.category = textOrNull(input.categoria);
+  if (sent(input, 'data')) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.data || '')) fail('--data deve ser AAAA-MM-DD.', 400);
+    patch.date = input.data;
+  }
+  if (sent(input, 'vencimento')) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.vencimento || '')) fail('--vencimento deve ser AAAA-MM-DD.', 400);
+    patch.due_date = input.vencimento;
+  }
+  if (sent(input, 'pagamento')) patch.payment_method = textOrNull(input.pagamento);
+  if (sent(input, 'status')) {
+    const status = input.status;
+    if (status !== 'pending' && status !== 'paid') fail('--status deve ser pending ou paid.', 400);
+    patch.status = status;
+    const previous = current.status || 'pending';
+    if (status === 'paid' && previous !== 'paid') patch.payment_date = todayISO();
+    if (status === 'pending' && previous !== 'pending') patch.payment_date = null;
+  }
+  if (Object.keys(patch).length === 0) fail('Informe ao menos um campo para alterar.', 400);
+
+  const { data, error } = await scoped(supabase)
+    .update(patch)
+    .eq('id', clean)
+    .select(ROW_COLUMNS);
+  if (error) dbFail(error);
+  const row = Array.isArray(data) ? data[0] : null;
+  if (!row || !sameId(row.family_id, FAMILY_ID)) {
+    fail('Lançamento não encontrado ou sem permissão.', 404);
+  }
+  return { editado: shape(row) };
+}
+
 async function pagar(supabase, id) {
   const clean = numericId(id);
   const { data, error } = await scoped(supabase)
@@ -372,12 +438,12 @@ module.exports = async function handler(req, res) {
   }
 
   const op = String(input.op || '').trim().toLowerCase();
-  if (!['listar', 'adicionar', 'pagar', 'excluir', 'saldos'].includes(op)) {
-    return send(res, 400, { ok: false, error: 'Comando desconhecido. Use listar, adicionar, pagar, excluir ou saldos.' });
+  if (!['listar', 'adicionar', 'pagar', 'editar', 'excluir', 'saldos'].includes(op)) {
+    return send(res, 400, { ok: false, error: 'Comando desconhecido. Use listar, adicionar, pagar, editar, excluir ou saldos.' });
   }
   if (req.method === 'GET' && op !== 'listar' && op !== 'saldos') {
     res.setHeader('Allow', 'POST');
-    return send(res, 405, { ok: false, error: 'Use POST para adicionar, pagar e excluir.' });
+    return send(res, 405, { ok: false, error: 'Use POST para adicionar, pagar, editar e excluir.' });
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
@@ -396,6 +462,7 @@ module.exports = async function handler(req, res) {
     if (op === 'listar') result = await listar(supabase, family, input.mes);
     else if (op === 'adicionar') result = await adicionar(supabase, input);
     else if (op === 'pagar') result = await pagar(supabase, input.id);
+    else if (op === 'editar') result = await editar(supabase, input);
     else if (op === 'excluir') result = await excluir(supabase, input.id);
     else result = await saldos(supabase, family, input.mes);
     return send(res, 200, { ok: true, ator: actor, ...result });
